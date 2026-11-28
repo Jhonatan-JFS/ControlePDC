@@ -21,8 +21,22 @@ async function defaultCartaz(){
   // Remove only the fixed brand region in the legacy overlay (Y 19–23%).
   const overlay=document.createElement("canvas");overlay.width=m.width;overlay.height=m.height;
   const ctx=overlay.getContext("2d");ctx.drawImage(bases[1],0,0);ctx.clearRect(0,0,m.width,Math.ceil(m.height*.25));
+  // Resize the gold frame and folded corner without moving the footer or mascot.
+  const top=.435,bottom=.665,scaleX=.90,scaleY=.67,offsetX=(1-scaleX)/2;
+  const sy=Math.floor(m.height*top),ey=Math.ceil(m.height*bottom),sh=ey-sy;
+  const strip=document.createElement("canvas");strip.width=m.width;strip.height=sh;
+  const sc=strip.getContext("2d");sc.drawImage(overlay,0,sy,m.width,sh,0,0,m.width,sh);
+  // Below the frame body only the folded left corner belongs to the frame.
+  const foldY=Math.floor(m.height*.635),foldRight=Math.ceil(m.width*.29);
+  sc.clearRect(foldRight,foldY-sy,m.width-foldRight,ey-foldY);
+  ctx.clearRect(0,sy,m.width,foldY-sy);ctx.clearRect(0,foldY,foldRight,ey-foldY);
+  ctx.drawImage(strip,Math.round(m.width*offsetX),sy,Math.round(m.width*scaleX),Math.round(sh*scaleY));
+  strip.width=strip.height=1;
   m.quadro=overlay.toDataURL("image/png");bases[1]=overlay;cartaz.bases=bases;
-  cartaz.w=196;cartaz.h=280;cartaz.fields=validatedFields(m.fields,newFields(true));setDimensions();
+  cartaz.w=196;cartaz.h=280;cartaz.fields=validatedFields(m.fields,newFields(true));
+  for(const key of ["Currency","Price"]){const v=cartaz.fields[key];v.x=offsetX*100+v.x*scaleX;v.w*=scaleX;v.y=top*100+(v.y-top*100)*scaleY;v.h*=scaleY;}
+  if(cartaz.fields.Desc.y===41&&cartaz.fields.Desc.h===4)cartaz.fields.Desc.h=2.3;
+  setDimensions();
   $("pbReview").hidden=true;$("pbEdit").hidden=false;$("pbArts").replaceChildren();status("");
  }catch(e){status("Não foi possível carregar o Cartaz: "+e.message+" Use Restaurar original para tentar novamente.");}
  finally{modelLoading=false;$("pbModel").disabled=false;$("pbRestoreModel").disabled=false;syncWorkspace();refresh();}
