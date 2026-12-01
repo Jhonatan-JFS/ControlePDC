@@ -11,6 +11,7 @@
   const enc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
   let current=null, myGroups=[], busy=false, syncRunning=false;
   let activeMonitorGroup="",activeMonitorTopic="all",activeMonitorDirection="recebidas",activeReceivedCategory="preco",monitorSettingsOpen=false,monitorReportOpen=false,monitorSyncFeedback="",monitorSyncError=false;
+  const monitorScopeMemory={normal:null,validade:null};
   let syncConfigTarget="all",syncNotice="",syncNoticeError=false,priceSearchValue="",cadastroSearchValue="",validitySearchValue="",activeValidityCategory="validade_abaixou";
   let draftMonitorGroup="",draftMonitorTopics=[],topicRequestVersion=0;
   const monitorTopicCache=new Map();
@@ -779,6 +780,19 @@
     const count=$("tgCadastroSearchCount");
     if(count)count.textContent=shown+" aviso(s) encontrado(s)";
   }
+  function switchMonitorCategory(next){
+    const {selection,group}=monitorScope();
+    const isValidity=g=>!!window.TelegramValidity?.isGroup(g?.name);
+    const oldMode=isValidity(group)?"validade":"normal",newMode=next==="validade"?"validade":"normal";
+    if(group)monitorScopeMemory[oldMode]={id:group.id,topic:activeMonitorTopic};
+    const candidates=selection.groups.filter(g=>isValidity(g)===(newMode==="validade"));
+    if(!candidates.some(g=>g.id===activeMonitorGroup)){
+      const saved=monitorScopeMemory[newMode],target=candidates.find(g=>g.id===saved?.id)||candidates[0];
+      if(!target){monitorSettingsOpen=true;alert(newMode==="validade"?"Selecione o grupo VALIDADES e seus dois tópicos em Selecionar grupos e tópicos.":"Selecione um grupo de preços ou cadastros em Selecionar grupos e tópicos.");renderMonitor();return;}
+      activeMonitorGroup=target.id;activeMonitorTopic=target.id===saved?.id?saved.topic:"all";
+    }
+    activeReceivedCategory=next;renderMonitor();
+  }
   function monitorHtml(){
     const {selection,group}=monitorScope(),db=readHistory();
     if(!selection.groups.length)monitorSettingsOpen=true;
@@ -794,7 +808,12 @@
     const incoming=all.filter(r=>recordDirection(r)==="recebidas");
     const prices=incoming.filter(r=>monitorNoticeKind(r,priceIndex)==="preco");
     const registrations=incoming.filter(r=>monitorNoticeKind(r,priceIndex)==="cadastro");
-    const validity=validityGroup?db.records.filter(r=>matchesMonitorScope(r,group,"all")&&monitorNoticeKind(r,priceIndex)==="validade").sort((a,b)=>new Date(b.date)-new Date(a.date)):[];
+    const validityGroups=selection.groups.filter(g=>window.TelegramValidity?.isGroup(g.name));
+    const regularGroups=selection.groups.filter(g=>!window.TelegramValidity?.isGroup(g.name));
+    const countRecords=groups=>db.records.filter(r=>groups.some(g=>matchesMonitorScope(r,g,"all")));
+    const validity=validityGroup?countRecords([group]).filter(r=>monitorNoticeKind(r,priceIndex)==="validade").sort((a,b)=>new Date(b.date)-new Date(a.date)):[];
+    const normalCounts=validityGroup?countRecords(regularGroups):incoming;
+    const validityCount=validityGroup?validity.length:countRecords(validityGroups).filter(r=>monitorNoticeKind(r,priceIndex)==="validade").length;
     const addedValidity=validity.filter(r=>window.TelegramValidity?.kinds(r).includes("validade_abaixou"));
     const removedValidity=validity.filter(r=>window.TelegramValidity?.kinds(r).includes("validade_retornou"));
     const isValidity=activeReceivedCategory==="validade";
@@ -820,8 +839,8 @@
       group.topics.map(t=>'<button type="button" class="tg-monitor-topic'+(activeMonitorTopic===t.id?' active':'')+'" data-mon-filter="'+enc(t.id)+'">'+enc(t.name)+'</button>').join("")+'</nav>':"";
     const top='<div class="tg-monitor-controls"><div><strong>Monitoramento de avisos</strong><p>Alterações de preços, cadastros e validades recebidos. Os vínculos de envio não interferem nesta área.</p></div>'+
       '<button type="button" id="tgMonToggleConfig" class="btn btn-soft btn-small" aria-expanded="'+monitorSettingsOpen+'">⚙ Selecionar grupos e tópicos</button></div>';
-    const receivedFilters=validityGroup?"":'<nav class="tg-monitor-categories" aria-label="Tipo de aviso monitorado">'+[
-      ["preco","Alterações de Preços",prices.length],["cadastro","Cadastros",registrations.length]
+    const receivedFilters='<nav class="tg-monitor-categories" aria-label="Tipo de aviso monitorado">'+[
+      ["preco","Alterações de Preços",normalCounts.filter(r=>monitorNoticeKind(r,priceIndex)==="preco").length],["cadastro","Cadastros",normalCounts.filter(r=>monitorNoticeKind(r,priceIndex)==="cadastro").length],["validade","Validades",validityCount]
     ].map(([key,label,count])=>'<button type="button" class="tg-monitor-category'+(activeReceivedCategory===key?' active':'')+'" data-mon-category="'+key+'" aria-pressed="'+(activeReceivedCategory===key)+'">'+label+' <span>'+count+'</span></button>').join("")+'</nav>';
     const validityFilters=isValidity?'<nav class="tg-monitor-categories" aria-label="Tipo de aviso de validade">'+
       [["validade_abaixou","Pedidos para colocar · ABAIXOU",addedValidity.length],["validade_retornou","Retirada · RETORNOU",removedValidity.length]].map(([key,label,count])=>'<button type="button" class="tg-monitor-category'+(activeValidityCategory===key?' active':'')+'" data-validity-category="'+key+'" aria-pressed="'+(activeValidityCategory===key)+'">'+label+' <span>'+count+'</span></button>').join("")+'</nav>':"";
@@ -893,7 +912,7 @@
         (window.TelegramReports?.panelHtml?.({group,activeTopic:activeMonitorTopic})||
           '<p class="tg-muted">Não foi possível carregar o gerador de relatórios. Atualize a página.</p>')+
       '</div>':'';
-    return top+txtReport+(monitorSettingsOpen?monitorConfigHtml(selection):"")+tabs+topics+readiness+receivedFilters+
+    return top+receivedFilters+txtReport+(monitorSettingsOpen?monitorConfigHtml(selection):"")+tabs+topics+readiness+
       validityFilters+stats+sync+status+priceTools+content;
   }
   async function renderMonitorTopicChoices(){
@@ -1042,7 +1061,7 @@
     }
     const category=e.target.closest("[data-mon-category]");
     if(category&&["preco","cadastro","validade"].includes(category.dataset.monCategory)){
-      activeReceivedCategory=category.dataset.monCategory;renderMonitor();return;
+      switchMonitorCategory(category.dataset.monCategory);return;
     }
     const requestToggle=e.target.closest("[data-mon-request]");
     if(requestToggle){
@@ -1061,7 +1080,7 @@
       return;
     }
     const tab=e.target.closest("[data-mon-tab]");
-    if(tab){activeMonitorGroup=tab.dataset.monTab;activeMonitorTopic="all";renderMonitor();return;}
+    if(tab){const {group}=monitorScope();if(group)monitorScopeMemory[window.TelegramValidity?.isGroup(group.name)?"validade":"normal"]={id:group.id,topic:activeMonitorTopic};activeMonitorGroup=tab.dataset.monTab;activeMonitorTopic="all";renderMonitor();return;}
     const filter=e.target.closest("[data-mon-filter]");
     if(filter){activeMonitorTopic=filter.dataset.monFilter;renderMonitor();return;}
     const remove=e.target.closest("[data-mon-remove]");
