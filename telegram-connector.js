@@ -145,7 +145,7 @@
       for(const entry of list.slice(0,100)){
         if(!entry||typeof entry.id!=="string"||!entry.id||ids.has(entry.id))continue;
         ids.add(entry.id);
-        const topics=Array.isArray(entry.topics)?entry.topics.filter(t=>t&&typeof t.id==="string"&&/^\d+$/.test(t.id)).slice(0,500):[];
+        const topics=Array.isArray(entry.topics)?entry.topics.filter(t=>t&&typeof t.id==="string"&&/^\d+$/.test(t.id)&&(!window.TelegramValidity?.isGroup(entry.name)||window.TelegramValidity.sourceKind(entry.name,t.name))).slice(0,500):[];
         selected.push({
           id:entry.id,name:String(entry.name||entry.id).slice(0,120),
           isForum:!!entry.isForum,startAt:typeof entry.startAt==="string"?entry.startAt:"",
@@ -191,6 +191,7 @@
       if(!actual)continue;
       if(actual.isForum){
         for(const thread of selected.topics){
+          if(window.TelegramValidity?.isGroup(actual.name)&&!window.TelegramValidity.sourceKind(actual.name,thread.name))continue;
           targets.push({telegramId:actual.id,telegramName:actual.name,topicId:thread.id,topicName:thread.name,name:actual.name+" / "+thread.name,isForum:true,startAt:thread.startAt||selected.startAt||""});
         }
       }else{
@@ -674,11 +675,11 @@
        '<p class="tg-muted">Conecte sua conta em Telegram → Configurações para selecionar novos grupos.</p>')+
       '<p class="tg-mon-helper">Desmarcar um grupo interrompe novas leituras, mas não apaga o histórico local. Os modelos e seus destinos de envio continuam iguais.</p></section>';
   }
-  function priceDetails(rec,entries){
+  function priceDetails(rec,entries,validityKind=""){
     if(!entries?.length)return '<details class="tg-price-source"><summary>Ver mensagem original</summary><pre>'+enc(rec.text||"")+'</pre></details>';
     return '<div class="tg-price-entries tg-price-compact-list">'+entries.map(entry=>{
       const tone=entry.state==="up"?"up":entry.state==="down"?"down":"neutral";
-      const label=tone==="up"?"↑ AUMENTOU":tone==="down"?"↓ BAIXOU":"PREÇO INFORMADO";
+      const label=validityKind==="validade_retornou"?"↑ RETORNOU":validityKind==="validade_abaixou"?"↓ ABAIXOU":tone==="up"?"↑ AUMENTOU":tone==="down"?"↓ BAIXOU":"PREÇO INFORMADO";
       const before=entry.before!==null?enc(window.TelegramPriceView.show(entry.before)):"Não informado";
       const current=entry.after!==null?enc(window.TelegramPriceView.show(entry.after)):"Não informado";
       return '<div class="tg-price-entry tg-price-'+tone+'">'+
@@ -690,7 +691,7 @@
           '<span class="tg-price-change">'+label+'</span>'+
           '<div class="tg-price-compact-values">'+
             '<span class="tg-price-before-value" title="'+
-               (entry.origin==="previous"?"Último preço registrado neste tópico":"Preço anterior informado")+
+               (entry.origin==="previous-validity"?"Último preço registrado nos tópicos de validade":entry.origin==="previous"?"Último preço registrado neste tópico":"Preço anterior informado")+
               '">Antes: '+before+'</span>'+
             '<span class="tg-price-arrow" aria-hidden="true">→</span>'+
             '<strong class="tg-price-current-value">Atual: '+current+'</strong>'+
@@ -737,6 +738,7 @@
     const key=String(rec.telegramId||"")+":"+String(rec.messageId||"");
     const validity=window.TelegramValidity?.kinds(rec)||[];
     if(validity.length)return "validade";
+    if(window.TelegramValidity?.isGroup(rec.group))return "";
     if(rec.kind==="preco"||priceIndex.has(key))return "preco";
     const registrationHeader=/^(?:cadastros?|cadastrados?|cadastros?\s+(?:realizados?|novos?)|produtos?\s+novos?|novos?\s+produtos?|itens?\s+novos?|novos?\s+itens?)\b/i;
     if(rec.kind==="produto"||registrationHeader.test(header))return "cadastro";
@@ -784,11 +786,15 @@
     const all=group?db.records.filter(r=>matchesMonitorScope(r,group,activeMonitorTopic))
       .sort((a,b)=>new Date(b.date)-new Date(a.date)):[];
     const priceIndex=window.TelegramPriceView?.buildIndex?.(db.records)||new Map();
+    const validityIndex=window.TelegramValidity?.buildIndex?.(db.records)||new Map();
+    const validityGroup=!!window.TelegramValidity?.isGroup(group?.name);
+    if(validityGroup){activeReceivedCategory="validade";const topic=group.topics.find(t=>t.id===activeMonitorTopic);const kind=window.TelegramValidity.sourceKind(group.name,topic?.name);if(kind)activeValidityCategory=kind;const selected=group.topics.find(t=>window.TelegramValidity.sourceKind(group.name,t.name)===activeValidityCategory);activeMonitorTopic=selected?.id||"all";}
+    else if(activeReceivedCategory==="validade")activeReceivedCategory="preco";
     const firstSeen=cadastroIndex(db.records,priceIndex);
     const incoming=all.filter(r=>recordDirection(r)==="recebidas");
     const prices=incoming.filter(r=>monitorNoticeKind(r,priceIndex)==="preco");
     const registrations=incoming.filter(r=>monitorNoticeKind(r,priceIndex)==="cadastro");
-    const validity=incoming.filter(r=>monitorNoticeKind(r,priceIndex)==="validade");
+    const validity=validityGroup?db.records.filter(r=>matchesMonitorScope(r,group,"all")&&monitorNoticeKind(r,priceIndex)==="validade").sort((a,b)=>new Date(b.date)-new Date(a.date)):[];
     const addedValidity=validity.filter(r=>window.TelegramValidity?.kinds(r).includes("validade_abaixou"));
     const removedValidity=validity.filter(r=>window.TelegramValidity?.kinds(r).includes("validade_retornou"));
     const isValidity=activeReceivedCategory==="validade";
@@ -809,18 +815,16 @@
       const selected=g.id===activeMonitorGroup;
       return '<button type="button" class="tg-monitor-tab'+(selected?' active':'')+'" data-mon-tab="'+enc(g.id)+'" aria-current="'+(selected?'page':'false')+'">'+enc(g.name)+'</button>';
     }).join("")+'</nav>';
-    const topics=group?.isForum?'<nav class="tg-monitor-topics" aria-label="Tópicos do grupo selecionado">'+
+    const topics=group?.isForum&&!validityGroup?'<nav class="tg-monitor-topics" aria-label="Tópicos do grupo selecionado">'+
       '<button type="button" class="tg-monitor-topic'+(activeMonitorTopic==="all"?' active':'')+'" data-mon-filter="all">Todos os tópicos escolhidos</button>'+
       group.topics.map(t=>'<button type="button" class="tg-monitor-topic'+(activeMonitorTopic===t.id?' active':'')+'" data-mon-filter="'+enc(t.id)+'">'+enc(t.name)+'</button>').join("")+'</nav>':"";
     const top='<div class="tg-monitor-controls"><div><strong>Monitoramento de avisos</strong><p>Alterações de preços, cadastros e validades recebidos. Os vínculos de envio não interferem nesta área.</p></div>'+
       '<button type="button" id="tgMonToggleConfig" class="btn btn-soft btn-small" aria-expanded="'+monitorSettingsOpen+'">⚙ Selecionar grupos e tópicos</button></div>';
-    const receivedFilters='<nav class="tg-monitor-categories" aria-label="Tipo de aviso monitorado">'+[
-      ["preco","Alterações de Preços",prices.length],["cadastro","Cadastros",registrations.length],["validade","Validades",validity.length]
+    const receivedFilters=validityGroup?"":'<nav class="tg-monitor-categories" aria-label="Tipo de aviso monitorado">'+[
+      ["preco","Alterações de Preços",prices.length],["cadastro","Cadastros",registrations.length]
     ].map(([key,label,count])=>'<button type="button" class="tg-monitor-category'+(activeReceivedCategory===key?' active':'')+'" data-mon-category="'+key+'" aria-pressed="'+(activeReceivedCategory===key)+'">'+label+' <span>'+count+'</span></button>').join("")+'</nav>';
-    const validityTopic=group?.isForum?(activeMonitorTopic==="all"?"*":activeMonitorTopic):"";
     const validityFilters=isValidity?'<nav class="tg-monitor-categories" aria-label="Tipo de aviso de validade">'+
-      [["validade_abaixou","Abaixou · Colocar promoção",addedValidity.length],["validade_retornou","Retornou · Retirar promoção",removedValidity.length]].map(([key,label,count])=>'<button type="button" class="tg-monitor-category'+(activeValidityCategory===key?' active':'')+'" data-validity-category="'+key+'" aria-pressed="'+(activeValidityCategory===key)+'">'+label+' <span>'+count+'</span></button>').join("")+'</nav>'+
-      (group?'<div class="tg-information"><label><input type="checkbox" id="tgValiditySource"'+(window.TelegramValidity?.enabled(group.id,validityTopic)?' checked':'')+'> Considerar ABAIXOU como validade '+(group.isForum&&validityTopic==="*"?'em todos os tópicos deste grupo':'nesta fonte')+'</label><p>Marque se os avisos deste grupo/tópico forem de validade, mesmo quando não contiverem essa palavra. Desmarcado: o contexto de validade ou promoção continua sendo reconhecido automaticamente.</p></div>':""):"";
+      [["validade_abaixou","Pedidos para colocar · ABAIXOU",addedValidity.length],["validade_retornou","Retirada · RETORNOU",removedValidity.length]].map(([key,label,count])=>'<button type="button" class="tg-monitor-category'+(activeValidityCategory===key?' active':'')+'" data-validity-category="'+key+'" aria-pressed="'+(activeValidityCategory===key)+'">'+label+' <span>'+count+'</span></button>').join("")+'</nav>':"";
     const priceTools=isValidity?
       '<div class="tg-price-search-toolbar" role="search" aria-label="Pesquisar validades"><label for="tgValiditySearch">Pesquisar validades</label>'+
       '<div class="tg-price-search-controls"><input type="search" id="tgValiditySearch" placeholder="CI, CB ou produto…" autocomplete="off" value="'+enc(validitySearchValue)+'"><button type="button" class="btn btn-ghost btn-small" id="tgValidityClear">Limpar</button></div>'+
@@ -858,10 +862,11 @@
       (monitorSyncFeedback?enc(monitorSyncFeedback):!logged()?"Conecte sua conta em Telegram → Conexão Telegram.":!selection.groups.length?"Configure quais grupos e tópicos acompanhar.":"Clique em Sincronizar agora para buscar novos avisos de preços, cadastros e validades.")+'</p>';
     const content=visible.length?'<div class="tg-records" id="'+(isValidity?"tgValidityRecords":activeReceivedCategory==="cadastro"?"tgCadastroRecords":"tgPriceRecords")+'">'+visible.map(rec=>{
       if(isValidity){
-        const adding=activeValidityCategory==="validade_abaixou",mixed=(window.TelegramValidity?.kinds(rec)||[]).length>1;
-        return '<article class="tg-record tg-record-validity tg-price-'+(adding?"down":"up")+'"><div class="tg-record-top"><strong>'+(adding?"↓ ABAIXOU — Colocar validade":"↑ RETORNOU — Retirar validade")+'</strong><span class="tg-rec-state ok">Aviso recebido</span></div>'+
+        const adding=activeValidityCategory==="validade_abaixou";
+        const entries=validityIndex.get(String(rec.telegramId||"")+":"+String(rec.messageId))||[];
+        return '<article class="tg-record tg-record-price tg-record-validity tg-price-'+(adding?"down":"up")+' tg-price-compact"><div class="tg-record-top"><strong>'+(adding?"↓ ABAIXOU — Colocar validade":"↑ RETORNOU — Retirar validade")+'</strong></div>'+
           '<small class="tg-record-meta">'+enc(new Date(rec.date).toLocaleString("pt-BR"))+' · '+enc(rec.group)+(rec.topicName?' / '+enc(rec.topicName):"")+' · #'+enc(rec.messageId)+'</small>'+
-          '<div class="tg-record-content"><pre>'+enc(rec.text||"")+'</pre></div>'+(mixed?'<p class="tg-cadastro-disclaimer">Este aviso contém as duas palavras. Confira quais itens pertencem a cada ação na mensagem original.</p>':"")+'</article>';
+          '<div class="tg-record-content">'+priceDetails(rec,entries,activeValidityCategory)+'</div></article>';
       }
       if(activeReceivedCategory==="cadastro"){
         return '<article class="tg-record tg-record-cadastro">'+
@@ -905,7 +910,9 @@
       if(version!==topicRequestVersion||$("tgMonGroupPick")?.value!==id)return;
       if(!available.length){mount.innerHTML='<p class="tg-auth-message error">Nenhum tópico encontrado. Confira as permissões do grupo.</p>';return;}
       const previously=readMonitorSelection().groups.find(g=>g.id===id);
+      if(window.TelegramValidity?.isGroup(actual.name)){available=available.filter(t=>window.TelegramValidity.sourceKind(actual.name,t.name));if(!available.length){mount.innerHTML='<p class="tg-auth-message error">Os dois tópicos de validades não foram encontrados. Confira os nomes e as permissões no Telegram.</p>';return;}}
       const enabled=new Set(draftMonitorGroup===id?draftMonitorTopics:previously?.topics.map(t=>t.id)||[]);
+      if(window.TelegramValidity?.isGroup(actual.name)&&!previously&&!enabled.size)for(const t of available)if(window.TelegramValidity.sourceKind(actual.name,t.name))enabled.add(t.id);
       mount.innerHTML='<fieldset class="tg-mon-topic-fieldset"><legend>Tópicos que deseja monitorar</legend>'+
         '<div class="tg-mon-topic-helpers"><button type="button" class="btn btn-ghost btn-small" id="tgMonSelectAll">Selecionar todos</button>'+
         '<button type="button" class="btn btn-ghost btn-small" id="tgMonClearTopics">Limpar seleção</button></div>'+
@@ -957,11 +964,6 @@
   });
   document.addEventListener("change",e=>{
     const el=e.target;
-    if(el.id==="tgValiditySource"){
-      const {group}=monitorScope();
-      if(group){try{window.TelegramValidity.setSource(group.id,group.isForum?(activeMonitorTopic==="all"?"*":activeMonitorTopic):"",el.checked);renderMonitor();}catch(err){el.checked=!el.checked;alert(String(err.message||err));}}
-      return;
-    }
     if(el.id==="tgSyncTarget"){
       syncConfigTarget=el.value;
       syncNotice="";syncNoticeError=false;
@@ -981,7 +983,7 @@
   document.addEventListener("click",async e=>{
     if(e.target.closest("#tgValidityClear")){validitySearchValue="";const input=$("tgValiditySearch");if(input){input.value="";applyValiditySearch();input.focus();}return;}
     const validityCategory=e.target.closest("[data-validity-category]");
-    if(validityCategory&&["validade_abaixou","validade_retornou"].includes(validityCategory.dataset.validityCategory)){activeValidityCategory=validityCategory.dataset.validityCategory;renderMonitor();return;}
+    if(validityCategory&&["validade_abaixou","validade_retornou"].includes(validityCategory.dataset.validityCategory)){activeValidityCategory=validityCategory.dataset.validityCategory;const {group}=monitorScope();const target=group?.topics.find(t=>window.TelegramValidity.sourceKind(group.name,t.name)===activeValidityCategory);activeMonitorTopic=target?.id||"all";renderMonitor();return;}
     if(e.target.closest("#tgPriceClear")){
       priceSearchValue="";const input=$("tgPriceSearch");
       if(input){input.value="";applyPriceSearch();input.focus();}
@@ -1089,7 +1091,7 @@
       if(!g){alert("Selecione um grupo do Telegram.");return;}
       const available=monitorTopicCache.get(id)||[];
       const check=Array.from(document.querySelectorAll("[data-mon-topic]:checked")).map(x=>x.dataset.monTopic);
-      const topicsChosen=g.isForum?available.filter(t=>check.includes(t.id)):[];
+      const topicsChosen=g.isForum?available.filter(t=>check.includes(t.id)&&(!window.TelegramValidity?.isGroup(g.name)||window.TelegramValidity.sourceKind(g.name,t.name))):[];
       if(g.isForum&&!topicsChosen.length){alert("Escolha ao menos um tópico desse grupo.");return;}
       const config=readMonitorSelection(),index=config.groups.findIndex(x=>x.id===id);
       const previous=index<0?null:config.groups[index];

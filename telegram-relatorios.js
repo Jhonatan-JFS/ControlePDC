@@ -28,7 +28,8 @@
   function classify(record){
     const text=plain(record.text),header=text.slice(0,130);
     const validity=window.TelegramValidity?.kinds(record)||[];
-    if(validity.length)return validity.length===1?validity[0]:"validade_mista";
+    if(validity.length)return validity[0];
+    if(window.TelegramValidity?.isGroup(record.group))return "outras";
     if(/\b(?:atualiza(?:r|[cç][aã]o)|troca(?:r)?|alterar|corrigir)\b.{0,38}\b(?:CB|c[oó]digo(?:s)?\s+de\s+barras)\b/i.test(header)
       ||/^\s*ATUALIZA[CÇ][AÃ]O\s+(?:DE\s+)?CB/i.test(header))return "cb";
     if(recordDirection(record)==="recebidas"&&!/^\s*(?:por\s+favor|solicita[cç][aã]o|solicito)\b/i.test(header) &&
@@ -150,6 +151,7 @@
   }
   function parseMaterialProducts(record){
     const lines=plain(record.text).split("\n"),items=[],category=classify(record);
+    if(category==="validade_abaixou"||category==="validade_retornou")return (window.TelegramValidity?.parseRecord(record)||[]).map(item=>({ci:item.ci,name:item.name,cb:item.cb,material:"",movement:(category==="validade_abaixou"?"ABAIXOU":"RETORNOU")+(item.after!=null?" PARA "+window.TelegramPriceView.show(item.after):"")}));
     let material="",globalAction="",current=null;
     for(const raw of lines){
       const line=raw.trim();
@@ -370,7 +372,8 @@
       '<label>Tópico do Telegram para o relatório<select id="tgReportTopic">'+reportTopicOptions(g,chosen)+'</select></label>'+
       '<div class="tg-report-topic-help"><small id="tgReportTopicHint">Consultando tópicos do grupo…</small>'+
       '<button type="button" class="btn btn-soft btn-small" id="tgReportAddTopic" hidden>Incluir no monitoramento</button></div>':"";
-    const typeOptions=[["preco",labels.preco],["produto",labels.produto],["validade_abaixou",labels.validade_abaixou],["validade_retornou",labels.validade_retornou],["validade_mista",labels.validade_mista]].map(([id,label])=>'<option value="'+id+'"'+(opts.kind===id?' selected':'')+'>'+label+'</option>').join("");
+    const sourceKind=window.TelegramValidity?.sourceKind(g.name,g.topics?.find(t=>t.id===String(chosen))?.name);
+    const typeOptions=(window.TelegramValidity?.isGroup(g.name)?[["validade_abaixou",labels.validade_abaixou],["validade_retornou",labels.validade_retornou]]:[["preco",labels.preco],["produto",labels.produto]]).map(([id,label])=>'<option value="'+id+'"'+((sourceKind||opts.kind)===id?' selected':'')+'>'+label+'</option>').join("");
     return '<section class="tg-report-panel" aria-labelledby="tgReportHeading">'+
       '<div class="tg-report-head"><div><h3 id="tgReportHeading">Lista simples de produtos (TXT)</h3><p>Material, CI, descrição, ação e CB quando houver. Uma linha por produto, pronta para copiar.</p></div>'+
       '<span>Texto para copiar</span></div><p class="tg-report-group-label">Grupo selecionado: <strong>'+esc(g.name)+'</strong>. Para outro grupo, use as abas do Monitoramento.</p>'+
