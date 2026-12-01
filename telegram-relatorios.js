@@ -370,9 +370,9 @@
       '<label>Tópico do Telegram para o relatório<select id="tgReportTopic">'+reportTopicOptions(g,chosen)+'</select></label>'+
       '<div class="tg-report-topic-help"><small id="tgReportTopicHint">Consultando tópicos do grupo…</small>'+
       '<button type="button" class="btn btn-soft btn-small" id="tgReportAddTopic" hidden>Incluir no monitoramento</button></div>':"";
-    const typeOptions=[["preco",labels.preco],["produto",labels.produto],["validade_abaixou",labels.validade_abaixou],["validade_retornou",labels.validade_retornou]].map(([id,label])=>'<option value="'+id+'"'+(opts.kind===id?' selected':'')+'>'+label+'</option>').join("");
+    const typeOptions=[["preco",labels.preco],["produto",labels.produto],["validade_abaixou",labels.validade_abaixou],["validade_retornou",labels.validade_retornou],["validade_mista",labels.validade_mista]].map(([id,label])=>'<option value="'+id+'"'+(opts.kind===id?' selected':'')+'>'+label+'</option>').join("");
     return '<section class="tg-report-panel" aria-labelledby="tgReportHeading">'+
-      '<div class="tg-report-head"><div><h3 id="tgReportHeading">Lista simples de produtos (TXT)</h3><p>Apenas material, CI, descrição, AUMENTOU/BAIXOU e CB quando houver. Uma linha por produto, pronta para copiar.</p></div>'+
+      '<div class="tg-report-head"><div><h3 id="tgReportHeading">Lista simples de produtos (TXT)</h3><p>Material, CI, descrição, ação e CB quando houver. Uma linha por produto, pronta para copiar.</p></div>'+
       '<span>Texto para copiar</span></div><p class="tg-report-group-label">Grupo selecionado: <strong>'+esc(g.name)+'</strong>. Para outro grupo, use as abas do Monitoramento.</p>'+
       '<div class="tg-report-fields">'+
       '<label>Iniciar a partir de (data e hora)<input type="datetime-local" id="tgReportFrom" value="'+esc(opts.from)+'"></label>'+
@@ -394,7 +394,7 @@
     const scope=window.TelegramConnector?.getReportScope?.();
     if(!scope?.group)throw new Error("Selecione um grupo na aba Monitoramento.");
     return {group:scope.group,topicId:scope.group.isForum?$("tgReportTopic")?.value:null,
-      from:$("tgReportFrom")?.value||"",kind:["preco","produto","validade_abaixou","validade_retornou"].includes($("tgReportKind")?.value)?$("tgReportKind")?.value:"preco",
+      from:$("tgReportFrom")?.value||"",kind:["preco","produto","validade_abaixou","validade_retornou","validade_mista"].includes($("tgReportKind")?.value)?$("tgReportKind")?.value:"preco",
       direction:"recebidas",material:$("tgReportMaterial")?.value||""};
   }
   function createCurrent(){
