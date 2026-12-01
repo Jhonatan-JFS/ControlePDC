@@ -1,0 +1,59 @@
+name: Controle PDC Desktop - Windows
+on:
+  push:
+    branches: [desktop-offline]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  installer:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Download and verify Electron
+        shell: pwsh
+        run: |
+          $version = '45.5.0'
+          $asset = "electron-v$version-win32-x64.zip"
+          $url = "https://github.com/electron/electron/releases/download/v$version"
+          Invoke-WebRequest "$url/$asset" -OutFile runtime.zip
+          $sums = (Invoke-WebRequest "$url/SHASUMS256.txt").Content
+          $match = [regex]::Match([string]$sums, '(?im)^([a-f0-9]{64})\s+\*?' + [regex]::Escape($asset) + '\s*$')
+          if (!$match.Success -or (Get-FileHash runtime.zip -Algorithm SHA256).Hash -ne $match.Groups[1].Value) { throw 'Checksum invalido' }
+          Expand-Archive runtime.zip build
+          Rename-Item build/electron.exe ControlePDC.exe
+      - name: Prepare offline copy
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory build/resources/app -Force
+          Copy-Item desktop/main.cjs,desktop/preload.cjs,desktop/storage.cjs,desktop/package.json build/resources/app
+          node desktop/prepare.cjs build/resources/app/site
+          if ($LASTEXITCODE -ne 0) { throw 'Falha de montagem' }
+          node --check desktop/main.cjs
+          node --check desktop/preload.cjs
+      - name: Smoke test
+        shell: pwsh
+        run: |
+          $p = Start-Process build/ControlePDC.exe -ArgumentList '--pdc-smoke' -PassThru
+          if (!$p.WaitForExit(90000)) { Stop-Process -Id $p.Id -Force; throw 'Timeout na inicializacao' }
+          if ($p.ExitCode -ne 0) { throw "Falha no teste: $($p.ExitCode)" }
+      - name: Build installer
+        shell: pwsh
+        run: |
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (!(Test-Path $iscc)) { choco install innosetup --yes --no-progress; if ($LASTEXITCODE -ne 0) { throw 'Inno Setup indisponivel' } }
+          & $iscc desktop/setup.iss
+          if ($LASTEXITCODE -ne 0) { throw 'Falha no instalador' }
+          Get-FileHash dist/*.exe -Algorithm SHA256 | Out-File dist/SHA256.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ControlePDC-Desktop-Setup-0.2.0
+          path: dist/*
+          if-no-files-found: error
+          retention-days: 90
