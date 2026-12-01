@@ -79,36 +79,53 @@
     return items;
   }
 
-  // Abaixou também existe nos avisos de preço normal. Uma fonte de validade
-  // pode ser reconhecida pelo nome/contexto ou marcada explicitamente no painel.
-  const validityStorage="telegram.validity.sources.v1";
-  function validitySources(){
-    try{const keys=JSON.parse(localStorage.getItem(validityStorage)||"[]");return Array.isArray(keys)?keys:[];}catch(_){return [];}
-  }
-  function validityKey(group,topic){return JSON.stringify([String(group||""),String(topic??"")]);}
-  function validityEnabled(group,topic){return validitySources().includes(validityKey(group,topic));}
-  function setValiditySource(group,topic,enabled){
-    const key=validityKey(group,topic),keys=new Set(validitySources());
-    if(enabled)keys.add(key);else keys.delete(key);
-    localStorage.setItem(validityStorage,JSON.stringify([...keys]));
+  // Somente o grupo e os dois tópicos informados pelo operador.
+  const sourceName=value=>String(value??"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLocaleLowerCase("pt-BR").replace(/[^a-z0-9]+/g," ").trim();
+  function isValidityGroup(group){return sourceName(group)==="validades";}
+  function sourceKind(group,topic){
+    if(!isValidityGroup(group))return "";
+    const name=sourceName(topic);
+    if(name==="validades pedidos para colocar")return "validade_abaixou";
+    if(name==="validades retirada")return "validade_retornou";
+    return "";
   }
   function validityKinds(record){
-    if(record.direction==="enviadas"||(!record.direction&&record.kind==="solicitacao"))return [];
+    const kind=sourceKind(record.group,record.topicName);
+    if(!kind||record.direction==="enviadas"||(!record.direction&&record.kind==="solicitacao"))return [];
     const body=String(record.text||"");
     if(/^\s*(?:por\s+favor|solicita[cç][aã]o\b|solicito\b|preciso\s+(?:de|que))\b/i.test(body))return [];
-    const context=/\b(?:validade[s]?|vencimento[s]?|promo[cç][aã]o|promo[cç][oõ]es|promociona(?:l|is))\b/i;
-    const scope=context.test([record.group,record.topicName,body].join(" "))||
-      validityEnabled(record.telegramId,record.topicId)||
-      validityEnabled(record.telegramId,"*");
-    const kinds=[];
-    if(/\bABAIXOU\b/i.test(body)&&scope)kinds.push("validade_abaixou");
-    if(/\bRETORNOU\b/i.test(body))kinds.push("validade_retornou");
-    return kinds;
+    return (kind==="validade_abaixou"?/\bABAIXOU\b/i:/\bRETORNOU\b/i).test(body)?[kind]:[];
+  }
+  function validityProducts(record){
+    const kind=validityKinds(record)[0];
+    if(!kind)return [];
+    // O mesmo interpretador de preços, sem alterar o texto original.
+    const raw=String(record.text||"");
+    const text=kind==="validade_retornou"?raw.replace(/\bRETORNOU\b/gi,"AUMENTOU"):raw;
+    const state=kind==="validade_retornou"?"up":"down";
+    return parseRecord({...record,text}).filter(item=>!item.movement||item.movement===state).map(item=>({...item,state}));
+  }
+  function buildValidityIndex(all){
+    const index=new Map(),last=new Map();
+    const records=(all||[]).filter(r=>validityKinds(r).length).slice().sort((a,b)=>new Date(a.date)-new Date(b.date)||(Number(a.messageId)||0)-(Number(b.messageId)||0));
+    for(const record of records){
+      const entries=[];
+      for(const item of validityProducts(record)){
+        const key=JSON.stringify([record.telegramId,item.ci]),prior=last.get(key);
+        const before=item.before??prior?.value??null,after=item.after;
+        entries.push({...item,name:item.name||prior?.name||"",cb:item.cb||prior?.cb||"",before,after,
+          origin:item.before!==null?"message":prior?.value!=null?"previous-validity":"none",
+          mismatch:before!==null&&after!==null&&before!==after&&(after>before?"up":"down")!==item.state});
+        last.set(key,{value:after??prior?.value??null,name:item.name||prior?.name||"",cb:item.cb||prior?.cb||""});
+      }
+      index.set(String(record.telegramId||"")+":"+String(record.messageId),entries);
+    }
+    return index;
   }
   const lookupKey=(record,ci)=>[record.telegramId||"",record.topicId??"principal",ci].join("\u001f");
   function buildIndex(all){
     const priceNotice=/\b(?:AUMENTOU|AUMENTO|SUBIU|REAJUSTOU|ABAIXOU|BAIXOU|DIMINUIU|REDUZIU|CAIU)\s+(?:PARA|PRA|P\/)\s*(?:R\$\s*)?\d[\d.,]*[.,]\d{2}\b/i;
-    const data=(all||[]).filter(r=>!validityKinds(r).length&&(r.kind==="preco"||
+    const data=(all||[]).filter(r=>!isValidityGroup(r.group)&&(r.kind==="preco"||
       ((r.kind==="recebida"||!r.kind)&&r.direction!=="enviadas"&&priceNotice.test(String(r.text||""))))).slice().sort((a,b)=>
       (new Date(a.date).getTime()||0)-(new Date(b.date).getTime()||0)||
       (Number(a.messageId)||0)-(Number(b.messageId)||0));
@@ -132,5 +149,5 @@
     return index;
   }
   window.TelegramPriceView={parseRecord,buildIndex,show,movement};
-  window.TelegramValidity={kinds:validityKinds,enabled:validityEnabled,setSource:setValiditySource};
+  window.TelegramValidity={kinds:validityKinds,isGroup:isValidityGroup,sourceKind,parseRecord:validityProducts,buildIndex:buildValidityIndex};
 })();
