@@ -145,7 +145,7 @@
       for(const entry of list.slice(0,100)){
         if(!entry||typeof entry.id!=="string"||!entry.id||ids.has(entry.id))continue;
         ids.add(entry.id);
-        const topics=Array.isArray(entry.topics)?entry.topics.filter(t=>t&&typeof t.id==="string"&&/^\d+$/.test(t.id)).slice(0,500):[];
+        const topics=Array.isArray(entry.topics)?entry.topics.filter(t=>t&&typeof t.id==="string"&&/^\d+$/.test(t.id)&&(!window.TelegramValidity?.isGroup(entry.name)||window.TelegramValidity.sourceKind(entry.name,t.name))).slice(0,500):[];
         selected.push({
           id:entry.id,name:String(entry.name||entry.id).slice(0,120),
           isForum:!!entry.isForum,startAt:typeof entry.startAt==="string"?entry.startAt:"",
@@ -788,13 +788,13 @@
     const priceIndex=window.TelegramPriceView?.buildIndex?.(db.records)||new Map();
     const validityIndex=window.TelegramValidity?.buildIndex?.(db.records)||new Map();
     const validityGroup=!!window.TelegramValidity?.isGroup(group?.name);
-    if(validityGroup){activeReceivedCategory="validade";const topic=group.topics.find(t=>t.id===activeMonitorTopic);const kind=window.TelegramValidity.sourceKind(group.name,topic?.name);if(kind)activeValidityCategory=kind;}
+    if(validityGroup){activeReceivedCategory="validade";const topic=group.topics.find(t=>t.id===activeMonitorTopic);const kind=window.TelegramValidity.sourceKind(group.name,topic?.name);if(kind)activeValidityCategory=kind;const selected=group.topics.find(t=>window.TelegramValidity.sourceKind(group.name,t.name)===activeValidityCategory);activeMonitorTopic=selected?.id||"all";}
     else if(activeReceivedCategory==="validade")activeReceivedCategory="preco";
     const firstSeen=cadastroIndex(db.records,priceIndex);
     const incoming=all.filter(r=>recordDirection(r)==="recebidas");
     const prices=incoming.filter(r=>monitorNoticeKind(r,priceIndex)==="preco");
     const registrations=incoming.filter(r=>monitorNoticeKind(r,priceIndex)==="cadastro");
-    const validity=incoming.filter(r=>monitorNoticeKind(r,priceIndex)==="validade");
+    const validity=validityGroup?db.records.filter(r=>matchesMonitorScope(r,group,"all")&&monitorNoticeKind(r,priceIndex)==="validade").sort((a,b)=>new Date(b.date)-new Date(a.date)):[];
     const addedValidity=validity.filter(r=>window.TelegramValidity?.kinds(r).includes("validade_abaixou"));
     const removedValidity=validity.filter(r=>window.TelegramValidity?.kinds(r).includes("validade_retornou"));
     const isValidity=activeReceivedCategory==="validade";
@@ -815,7 +815,7 @@
       const selected=g.id===activeMonitorGroup;
       return '<button type="button" class="tg-monitor-tab'+(selected?' active':'')+'" data-mon-tab="'+enc(g.id)+'" aria-current="'+(selected?'page':'false')+'">'+enc(g.name)+'</button>';
     }).join("")+'</nav>';
-    const topics=group?.isForum?'<nav class="tg-monitor-topics" aria-label="Tópicos do grupo selecionado">'+
+    const topics=group?.isForum&&!validityGroup?'<nav class="tg-monitor-topics" aria-label="Tópicos do grupo selecionado">'+
       '<button type="button" class="tg-monitor-topic'+(activeMonitorTopic==="all"?' active':'')+'" data-mon-filter="all">Todos os tópicos escolhidos</button>'+
       group.topics.map(t=>'<button type="button" class="tg-monitor-topic'+(activeMonitorTopic===t.id?' active':'')+'" data-mon-filter="'+enc(t.id)+'">'+enc(t.name)+'</button>').join("")+'</nav>':"";
     const top='<div class="tg-monitor-controls"><div><strong>Monitoramento de avisos</strong><p>Alterações de preços, cadastros e validades recebidos. Os vínculos de envio não interferem nesta área.</p></div>'+
@@ -910,7 +910,7 @@
       if(version!==topicRequestVersion||$("tgMonGroupPick")?.value!==id)return;
       if(!available.length){mount.innerHTML='<p class="tg-auth-message error">Nenhum tópico encontrado. Confira as permissões do grupo.</p>';return;}
       const previously=readMonitorSelection().groups.find(g=>g.id===id);
-      if(window.TelegramValidity?.isGroup(actual.name))available=available.filter(t=>window.TelegramValidity.sourceKind(actual.name,t.name));
+      if(window.TelegramValidity?.isGroup(actual.name)){available=available.filter(t=>window.TelegramValidity.sourceKind(actual.name,t.name));if(!available.length){mount.innerHTML='<p class="tg-auth-message error">Os dois tópicos de validades não foram encontrados. Confira os nomes e as permissões no Telegram.</p>';return;}}
       const enabled=new Set(draftMonitorGroup===id?draftMonitorTopics:previously?.topics.map(t=>t.id)||[]);
       if(window.TelegramValidity?.isGroup(actual.name)&&!previously&&!enabled.size)for(const t of available)if(window.TelegramValidity.sourceKind(actual.name,t.name))enabled.add(t.id);
       mount.innerHTML='<fieldset class="tg-mon-topic-fieldset"><legend>Tópicos que deseja monitorar</legend>'+
