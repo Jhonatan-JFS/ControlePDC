@@ -372,7 +372,8 @@
       '<label>Tópico do Telegram para o relatório<select id="tgReportTopic">'+reportTopicOptions(g,chosen)+'</select></label>'+
       '<div class="tg-report-topic-help"><small id="tgReportTopicHint">Consultando tópicos do grupo…</small>'+
       '<button type="button" class="btn btn-soft btn-small" id="tgReportAddTopic" hidden>Incluir no monitoramento</button></div>':"";
-    const typeOptions=(window.TelegramValidity?.isGroup(g.name)?[["validade_abaixou",labels.validade_abaixou],["validade_retornou",labels.validade_retornou]]:[["preco",labels.preco],["produto",labels.produto]]).map(([id,label])=>'<option value="'+id+'"'+(opts.kind===id?' selected':'')+'>'+label+'</option>').join("");
+    const sourceKind=window.TelegramValidity?.sourceKind(g.name,g.topics?.find(t=>t.id===String(chosen))?.name);
+    const typeOptions=(window.TelegramValidity?.isGroup(g.name)?[["validade_abaixou",labels.validade_abaixou],["validade_retornou",labels.validade_retornou]]:[["preco",labels.preco],["produto",labels.produto]]).map(([id,label])=>'<option value="'+id+'"'+((sourceKind||opts.kind)===id?' selected':'')+'>'+label+'</option>').join("");
     return '<section class="tg-report-panel" aria-labelledby="tgReportHeading">'+
       '<div class="tg-report-head"><div><h3 id="tgReportHeading">Lista simples de produtos (TXT)</h3><p>Material, CI, descrição, ação e CB quando houver. Uma linha por produto, pronta para copiar.</p></div>'+
       '<span>Texto para copiar</span></div><p class="tg-report-group-label">Grupo selecionado: <strong>'+esc(g.name)+'</strong>. Para outro grupo, use as abas do Monitoramento.</p>'+
