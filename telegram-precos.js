@@ -78,11 +78,38 @@
     }
     return items;
   }
+
+  // Abaixou também existe nos avisos de preço normal. Uma fonte de validade
+  // pode ser reconhecida pelo nome/contexto ou marcada explicitamente no painel.
+  const validityStorage="telegram.validity.sources.v1";
+  function validitySources(){
+    try{const keys=JSON.parse(localStorage.getItem(validityStorage)||"[]");return Array.isArray(keys)?keys:[];}catch(_){return [];}
+  }
+  function validityKey(group,topic){return JSON.stringify([String(group||""),String(topic??"")]);}
+  function validityEnabled(group,topic){return validitySources().includes(validityKey(group,topic));}
+  function setValiditySource(group,topic,enabled){
+    const key=validityKey(group,topic),keys=new Set(validitySources());
+    if(enabled)keys.add(key);else keys.delete(key);
+    localStorage.setItem(validityStorage,JSON.stringify([...keys]));
+  }
+  function validityKinds(record){
+    if(record.direction==="enviadas"||(!record.direction&&record.kind==="solicitacao"))return [];
+    const body=String(record.text||"");
+    if(/^\s*(?:por\s+favor|solicita[cç][aã]o\b|solicito\b|preciso\s+(?:de|que))\b/i.test(body))return [];
+    const context=/\b(?:validade[s]?|vencimento[s]?|promo[cç][aã]o|promo[cç][oõ]es|promociona(?:l|is))\b/i;
+    const scope=context.test([record.group,record.topicName,body].join(" "))||
+      validityEnabled(record.telegramId,record.topicId)||
+      validityEnabled(record.telegramId,"*");
+    const kinds=[];
+    if(/\bABAIXOU\b/i.test(body)&&scope)kinds.push("validade_abaixou");
+    if(/\bRETORNOU\b/i.test(body))kinds.push("validade_retornou");
+    return kinds;
+  }
   const lookupKey=(record,ci)=>[record.telegramId||"",record.topicId??"principal",ci].join("\u001f");
   function buildIndex(all){
     const priceNotice=/\b(?:AUMENTOU|AUMENTO|SUBIU|REAJUSTOU|ABAIXOU|BAIXOU|DIMINUIU|REDUZIU|CAIU)\s+(?:PARA|PRA|P\/)\s*(?:R\$\s*)?\d[\d.,]*[.,]\d{2}\b/i;
-    const data=(all||[]).filter(r=>r.kind==="preco"||
-      ((r.kind==="recebida"||!r.kind)&&r.direction!=="enviadas"&&priceNotice.test(String(r.text||"")))).slice().sort((a,b)=>
+    const data=(all||[]).filter(r=>!validityKinds(r).length&&(r.kind==="preco"||
+      ((r.kind==="recebida"||!r.kind)&&r.direction!=="enviadas"&&priceNotice.test(String(r.text||""))))).slice().sort((a,b)=>
       (new Date(a.date).getTime()||0)-(new Date(b.date).getTime()||0)||
       (Number(a.messageId)||0)-(Number(b.messageId)||0));
     const last=new Map(),index=new Map();
@@ -105,4 +132,5 @@
     return index;
   }
   window.TelegramPriceView={parseRecord,buildIndex,show,movement};
+  window.TelegramValidity={kinds:validityKinds,enabled:validityEnabled,setSource:setValiditySource};
 })();

@@ -17,15 +17,18 @@
   };
   const labels={
     all:"Todas as categorias",cb:"Atualizações de CB",produto:"Cadastros / Produtos novos",
-    preco:"Alterações de preços (AUMENTOU/BAIXOU)",solicitacao:"Solicitações",outras:"Outras mensagens"
+    preco:"Alterações de preços (AUMENTOU/BAIXOU)",validade_abaixou:"Validades — ABAIXOU (colocar promoção)",validade_retornou:"Validades — RETORNOU (retirar promoção)",validade_mista:"Validades — avisos mistos",solicitacao:"Solicitações",outras:"Outras mensagens"
   };
-  const sectionKeys=["cb","produto","preco","solicitacao","outras"];
+  const sectionKeys=["cb","produto","preco","validade_abaixou","validade_retornou","validade_mista","solicitacao","outras"];
   const headings={
     cb:"ATUALIZAÇÕES DE CB",produto:"PRODUTOS NOVOS",preco:"ALTERAÇÕES DE PREÇO",
+    validade_abaixou:"COLOCAR VALIDADE",validade_retornou:"RETIRAR VALIDADE",validade_mista:"AVISOS MISTOS DE VALIDADE",
     solicitacao:"SOLICITAÇÕES",outras:"OUTRAS MENSAGENS"
   };
   function classify(record){
     const text=plain(record.text),header=text.slice(0,130);
+    const validity=window.TelegramValidity?.kinds(record)||[];
+    if(validity.length)return validity.length===1?validity[0]:"validade_mista";
     if(/\b(?:atualiza(?:r|[cç][aã]o)|troca(?:r)?|alterar|corrigir)\b.{0,38}\b(?:CB|c[oó]digo(?:s)?\s+de\s+barras)\b/i.test(header)
       ||/^\s*ATUALIZA[CÇ][AÃ]O\s+(?:DE\s+)?CB/i.test(header))return "cb";
     if(recordDirection(record)==="recebidas"&&!/^\s*(?:por\s+favor|solicita[cç][aã]o|solicito)\b/i.test(header) &&
@@ -115,7 +118,7 @@
     }
     value=value.replace(/[.:;,-]+$/,"").trim();
     if(value.length<2||value.length>65||/^\d+$/.test(value))return "";
-    if(/^(?:POR\s+FAVOR|SOLICITA[CÇ][AÃ]O|CADASTRO|CADASTROS|PRODUTOS?\s+NOVOS?|NOVOS?\s+PRODUTOS?|AUMENTOU|AUMENTO|BAIXOU|ABAIXOU|DIMINUIU|REDUZIU|REAJUSTOU|ATUALIZA[CÇ][AÃ]O|ALTERA[CÇ][AÃ]O|MATERIAIS|MATERIAL|CB|CI|PRE[CÇ]O|VALOR|VENDA|CUSTO|NOTA\s+FISCAL|NF-E)(?:\s+.*)?$/i.test(value))return "";
+    if(/^(?:POR\s+FAVOR|SOLICITA[CÇ][AÃ]O|CADASTRO|CADASTROS|PRODUTOS?\s+NOVOS?|NOVOS?\s+PRODUTOS?|AUMENTOU|AUMENTO|BAIXOU|ABAIXOU|RETORNOU|DIMINUIU|REDUZIU|REAJUSTOU|ATUALIZA[CÇ][AÃ]O|ALTERA[CÇ][AÃ]O|MATERIAIS|MATERIAL|CB|CI|PRE[CÇ]O|VALOR|VENDA|CUSTO|NOTA\s+FISCAL|NF-E)(?:\s+.*)?$/i.test(value))return "";
     if(/^(?:\d+\s*[-–]|CB\s*[:=-]|CI\s*[:=-])/i.test(value))return "";
     return value;
   }
@@ -199,6 +202,9 @@
     for(const item of items){
       item.movement=item.action?(item.amount?item.action+" PARA "+item.amount:item.action):
         (category==="preco"&&item.amount?"R$ "+item.amount:"");
+      if(category==="validade_abaixou")item.movement="ABAIXOU";
+      if(category==="validade_retornou")item.movement="RETORNOU";
+      if(category==="validade_mista")item.movement="AVISO MISTO — CONFERIR ORIGINAL";
       delete item.action;delete item.amount;
     }
     return items;
@@ -364,9 +370,9 @@
       '<label>Tópico do Telegram para o relatório<select id="tgReportTopic">'+reportTopicOptions(g,chosen)+'</select></label>'+
       '<div class="tg-report-topic-help"><small id="tgReportTopicHint">Consultando tópicos do grupo…</small>'+
       '<button type="button" class="btn btn-soft btn-small" id="tgReportAddTopic" hidden>Incluir no monitoramento</button></div>':"";
-    const typeOptions=[["preco",labels.preco],["produto",labels.produto]].map(([id,label])=>'<option value="'+id+'"'+(opts.kind===id?' selected':'')+'>'+label+'</option>').join("");
+    const typeOptions=[["preco",labels.preco],["produto",labels.produto],["validade_abaixou",labels.validade_abaixou],["validade_retornou",labels.validade_retornou],["validade_mista",labels.validade_mista]].map(([id,label])=>'<option value="'+id+'"'+(opts.kind===id?' selected':'')+'>'+label+'</option>').join("");
     return '<section class="tg-report-panel" aria-labelledby="tgReportHeading">'+
-      '<div class="tg-report-head"><div><h3 id="tgReportHeading">Lista simples de produtos (TXT)</h3><p>Apenas material, CI, descrição, AUMENTOU/BAIXOU e CB quando houver. Uma linha por produto, pronta para copiar.</p></div>'+
+      '<div class="tg-report-head"><div><h3 id="tgReportHeading">Lista simples de produtos (TXT)</h3><p>Material, CI, descrição, ação e CB quando houver. Uma linha por produto, pronta para copiar.</p></div>'+
       '<span>Texto para copiar</span></div><p class="tg-report-group-label">Grupo selecionado: <strong>'+esc(g.name)+'</strong>. Para outro grupo, use as abas do Monitoramento.</p>'+
       '<div class="tg-report-fields">'+
       '<label>Iniciar a partir de (data e hora)<input type="datetime-local" id="tgReportFrom" value="'+esc(opts.from)+'"></label>'+
@@ -388,7 +394,7 @@
     const scope=window.TelegramConnector?.getReportScope?.();
     if(!scope?.group)throw new Error("Selecione um grupo na aba Monitoramento.");
     return {group:scope.group,topicId:scope.group.isForum?$("tgReportTopic")?.value:null,
-      from:$("tgReportFrom")?.value||"",kind:["preco","produto"].includes($("tgReportKind")?.value)?$("tgReportKind")?.value:"preco",
+      from:$("tgReportFrom")?.value||"",kind:["preco","produto","validade_abaixou","validade_retornou","validade_mista"].includes($("tgReportKind")?.value)?$("tgReportKind")?.value:"preco",
       direction:"recebidas",material:$("tgReportMaterial")?.value||""};
   }
   function createCurrent(){
