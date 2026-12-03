@@ -64,11 +64,11 @@ main{max-width:1280px;margin:0 auto;padding:clamp(19px,4vw,40px);outline:none}.e
 <a class="nav-link" href="#pendencias" aria-label="Pendências" title="Pendências"><svg aria-hidden="true"><use href="#i-list"/></svg><span class="nav-label">Pendências</span></a>
 <a class="nav-link" href="#relatorios" aria-label="Relatórios" title="Relatórios"><svg aria-hidden="true"><use href="#i-chart"/></svg><span class="nav-label">Relatórios</span></a>
 </nav></div>
-<div class="sidebar-foot"><a class="nav-link" href="../" title="Voltar ao PDC" aria-label="Voltar ao PDC"><svg aria-hidden="true"><use href="#i-back"/></svg><span class="nav-label">Voltar ao PDC</span></a><div class="version">Versão 0.0.3</div></div>
+<div class="sidebar-foot"><a class="nav-link" href="../" title="Voltar ao PDC" aria-label="Voltar ao PDC"><svg aria-hidden="true"><use href="#i-back"/></svg><span class="nav-label">Voltar ao PDC</span></a><div class="version">Versão 0.0.4</div></div>
 </aside>
 <button class="scrim" id="scrim" type="button" aria-label="Fechar menu" tabindex="-1"></button>
 <div class="workspace">
-<header class="topbar"><div class="crumb">Administrativo / <strong id="crumb">Visão geral</strong></div><span class="stage">Estrutura inicial · 0.0.3</span></header>
+<header class="topbar"><div class="crumb">Administrativo / <strong id="crumb">Visão geral</strong></div><span class="stage">Estrutura inicial · 0.0.4</span></header>
 <main id="main" tabindex="-1">
 <div class="eyebrow">CENTRAL ADMINISTRATIVA</div>
 <h1 id="pageTitle">Visão geral</h1>
@@ -84,7 +84,7 @@ main{max-width:1280px;margin:0 auto;padding:clamp(19px,4vw,40px);outline:none}.e
 <section class="panel module" id="medicalDocs" hidden aria-label="Atestados e comprovantes de comparecimento">
 <div class="panel-head"><h2>Atestados e comprovantes de comparecimento</h2><p class="med-note">Envio por e-mail e arquivamento privado dos anexos em ZIP.</p></div>
 <div class="med-body"><p id="medAccount" role="status">Carregando autenticação Google…</p><div class="med-actions"><button class="med-btn" id="medLogin" type="button" disabled>Entrar com Google</button><button class="med-btn" id="medAuthorize" type="button" disabled>Autorizar Gmail</button></div><p class="med-note">O login é o mesmo do PDC. O Gmail exige permissão adicional somente para envio.</p></div>
-<details class="med-body" id="medSettings"><summary>Configurações do RH</summary><div class="med-grid"><label class="med-field">E-mail padrão do RH<input id="medDefaultTo" type="email" maxlength="254" autocomplete="off" disabled placeholder="Informe o e-mail oficial"></label><label class="med-field">Unidade / loja (opcional)<input id="medUnit" maxlength="100" disabled></label></div><div class="med-actions"><button type="button" class="med-btn" id="medSaveSettings" disabled>Salvar configurações</button></div><p class="med-note" id="medSettingsStatus" role="status">Configuração privada por conta Google.</p></details>
+<details class="med-body" id="medSettings"><summary>Destinatários e motivos de envio</summary><div class="med-grid"><label class="med-field">E-mail padrão do RH<input id="medDefaultTo" type="email" maxlength="254" autocomplete="off" disabled placeholder="Informe o e-mail oficial"></label><label class="med-field">Unidade / loja (opcional)<input id="medUnit" maxlength="100" disabled></label></div><div class="med-actions"><button type="button" class="med-btn" id="medSaveSettings" disabled>Salvar configurações</button></div><div class="med-grid"><label class="med-field">Novo motivo / finalidade<input id="medRouteReason" maxlength="80" disabled placeholder="Ex.: Encaminhamento à administração"></label><label class="med-field">E-mail correspondente<input id="medRouteEmail" type="email" maxlength="254" disabled></label></div><div class="med-actions"><button type="button" class="med-btn" id="medAddRoute" disabled>Adicionar destino</button></div><div id="medRoutes"></div><p class="med-note" id="medSettingsStatus" role="status">Configuração privada por conta Google.</p></details>
 <form id="medForm" class="med-body">
 <fieldset id="medFields" disabled>
 <div class="med-grid">
@@ -92,7 +92,7 @@ main{max-width:1280px;margin:0 auto;padding:clamp(19px,4vw,40px);outline:none}.e
 <label class="med-field">Data do documento<input id="medDate" type="date" required></label>
 <label class="med-field">Colaborador<input id="medName" required maxlength="120" autocomplete="off" list="medNames"></label>
 <datalist id="medNames"></datalist>
-<label class="med-field">E-mail do RH<input id="medTo" type="email" required maxlength="254" autocomplete="off" readonly placeholder="Configure o destinatário do RH"></label>
+<label class="med-field">Motivo do envio<select id="medReason"><option value="rh">Encaminhamento ao RH</option></select></label><label class="med-field">E-mail do destinatário<input id="medTo" type="email" required maxlength="254" autocomplete="off" readonly placeholder="Configure o destinatário"></label>
 </div>
 <div class="med-grid"><label class="med-field">Período inicial (opcional)<input type="date" id="medStart"></label><label class="med-field">Período final (opcional)<input type="date" id="medEnd"></label></div>
 <label class="med-field">Assunto<input id="medSubject" required maxlength="180"></label>
@@ -127,6 +127,6 @@ document.getElementById("overview").hidden=!overview;document.getElementById("me
 links.forEach(a=>a.addEventListener("click",()=>{openMenu(false);main.focus({preventScroll:true});}));
 window.addEventListener("hashchange",render);render();
 </script>
-<script type="module" src="./atestados.js?v=2"></script>
+<script type="module" src="./atestados.js?v=3"></script>
 </body>
 </html>
