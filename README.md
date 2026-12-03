@@ -1,3 +1,13 @@
+## Compartilhamento de vínculos Telegram entre contas Google
+
+- Conecte o Telegram na conta Google que já possui os vínculos, aguarde a sincronização, abra **Telegram → Conexão Telegram → Autorizar outro e-mail** e informe o e-mail Google de destino. Copie o código mostrado.
+- Na segunda conta Google, conecte a mesma conta Telegram, aguarde a sincronização e clique **Usar perfil compartilhado**. Cole o código. Esta autorização inicial é única: o perfil é recuperado nos próximos logins.
+- Grupos, tópicos, mapeamentos de envio e configuração de monitoramento (inclusive preços, cadastros e validades) são compartilhados. Rascunhos, sessões MTProto, mensagens, registros PDC e outros módulos não são compartilhados.
+- O código identifica o perfil, não é uma credencial. O Firestore exige um e-mail Google verificado e autorizado pelo proprietário. A identidade do Telegram é conferida no navegador; não é uma prova de identidade validada pelo servidor. O proprietário pode revogar e-mails. A revogação impede novas leituras/gravações remotas, mas não apaga informações já vistas ou copiadas.
+- A configuração privada original é mantida; **Voltar aos vínculos privados** retorna aos documentos originais, sem excluir o perfil compartilhado. Os vínculos criados no perfil continuam lá.
+- Implantação: publicar primeiro as novas regras de `firestore.rules` no Firebase; o GitHub Pages não publica regras automaticamente. Não liberar regras públicas. Validar as regras em emulador e conferir em duas contas de teste antes de habilitar em produção.
+- Checklist: (1) migrar configuração existente com grupos e tópicos; (2) entrar com e-mail autorizado e mesmo Telegram; (3) editar mapeamento e monitoramento dos dois lados; (4) tentar e-mail não autorizado e Telegram diferente; (5) revogar e confirmar bloqueio remoto; (6) retornar aos vínculos privados; (7) conferir que rascunhos e históricos de cada conta continuam independentes; (8) verificar conflito de edição e reconexão.
+
 ## Datas de validade nas solicitações (19/11/2026)
 
 - Nos formulários de **Solicitações** e **Telegram**, os campos de validade utilizam **DD/MM/AAAA** e recebem máscara ao digitar (ex.: `27102026` → `27/10/2026`).
