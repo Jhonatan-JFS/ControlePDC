@@ -1,6 +1,6 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/13.1.0/firebase-app.js";
 import { getAuth, GoogleAuthProvider, onAuthStateChanged, signInWithPopup, signOut } from "https://www.gstatic.com/firebasejs/13.1.0/firebase-auth.js";
-import { getFirestore, collection, doc, onSnapshot, getDocsFromServer, getDocFromServer, runTransaction } from "https://www.gstatic.com/firebasejs/13.1.0/firebase-firestore.js";
+import { getFirestore, collection, doc, onSnapshot, getDocsFromServer, getDocFromServer, runTransaction, setDoc } from "https://www.gstatic.com/firebasejs/13.1.0/firebase-firestore.js";
 
 // A chave de API Web identifica o projeto; acesso aos registros é controlado
 // exclusivamente por Firebase Authentication e pelas Firestore Security Rules.
@@ -236,6 +236,26 @@ const TG_CONFIG_TYPES = {
     populated:value=>!!value?.groups?.length
   }
 };
+// Access is authorized by verified Google email, not by a client-supplied Telegram ID.
+let tgProfile = null;
+let tgProfileError = "";
+let tgProfileBusy = false;
+const tgPointer = uid=>doc(firestore,"users",uid,"settings","telegramSharedProfile");
+const tgProfileRef = uid=>doc(firestore,"telegramProfiles",uid);
+const tgSharedRef = (uid,part)=>doc(firestore,"telegramProfiles",uid,"settings",part);
+const tgSharedRouting = {
+  ...TG_CONFIG_TYPES.routing,
+  read:()=>{const v=TG_CONFIG_TYPES.routing.read();return v&&{groups:v.groups,mappings:v.mappings};},
+  apply:v=>TG_CONFIG_TYPES.routing.apply({...v,drafts:TG_CONFIG_TYPES.routing.read()?.drafts||{}}),
+  populated:v=>!!(v?.groups?.length||Object.keys(v?.mappings||{}).length)
+};
+const tgPrivateDrafts = {
+  ...TG_CONFIG_TYPES.routing,
+  read:()=>({groups:[],mappings:{},drafts:TG_CONFIG_TYPES.routing.read()?.drafts||{}}),
+  apply:v=>TG_CONFIG_TYPES.routing.apply({...TG_CONFIG_TYPES.routing.read(),drafts:v.drafts||{}}),
+  populated:v=>!!Object.keys(v?.drafts||{}).length
+};
+function tgSpec(part){return tgCloudStates[part]?.spec||TG_CONFIG_TYPES[part];}
 let tgCloudStates = {};
 let tgCloudListeners = [];
 let tgCloudSessionId = 0;
@@ -244,8 +264,19 @@ function tgCloudStateLine(){
   const textElement=document.getElementById("tgCloudSyncStatus");
   const actions=document.getElementById("tgCloudConflictActions");
   if(!textElement)return;
+  tgRenderShareControls(textElement);
+  if(tgProfileError){
+    textElement.textContent="Perfil compartilhado: "+tgProfileError;
+    if(actions)actions.hidden=true;
+    return;
+  }
+  if(tgProfile && tgCurrentUserId()!==tgProfile.telegramUserId){
+    textElement.textContent="Conecte a conta Telegram correspondente ao perfil compartilhado para sincronizar os vínculos.";
+    if(actions)actions.hidden=true;
+    return;
+  }
   const states=Object.values(tgCloudStates);
-  const wrong=states.some(x=>x.owner && tgCurrentUserId()&&x.owner!==tgCurrentUserId());
+  const wrong=Object.entries(tgCloudStates).some(([part,x])=>part!=="drafts"&&x.owner && tgCurrentUserId()&&x.owner!==tgCurrentUserId());
   const conflict=states.some(x=>x.conflict);
   if(actions)actions.hidden=!conflict||wrong;
   if(!activeUser){
@@ -279,21 +310,21 @@ function tgCloudStateLine(){
     return;
   }
   const stamp=states.map(x=>x.lastSaved).filter(Boolean).sort().at(-1);
-  textElement.textContent="✓ Grupos, tópicos, destinos e rascunhos disponíveis nesta conta Google"+
+  textElement.textContent=(tgProfile?"✓ Vínculos compartilhados entre e-mails autorizados. Rascunhos privados.":"✓ Grupos, tópicos, destinos e rascunhos disponíveis nesta conta Google")+
     (stamp?" · última atualização: "+new Date(stamp).toLocaleString("pt-BR"):"")+
-    ". No outro PC, entre com a mesma conta Google.";
+    (tgProfile?".":" . No outro PC, entre com a mesma conta Google.");
 }
 window.TelegramCloudSync={refreshStatus:tgCloudStateLine};
 
 function tgBackupConfig(uid,part,value){
-  if(!TG_CONFIG_TYPES[part].populated(value))return;
+  if(!(tgSpec(part)?.populated(value)))return;
   try{
     localStorage.setItem("controle-pdc-telegram-config-backup-"+uid+"-"+part,
       JSON.stringify({at:new Date().toISOString(),config:value}));
   }catch(_){}
 }
 function tgApplyRemote(uid,part,remote){
-  const spec=TG_CONFIG_TYPES[part],local=spec.read();
+  const spec=tgSpec(part),local=spec.read();
   if(!remote || typeof remote!=="object"||!Array.isArray(remote.groups))
     throw new Error("Os dados recebidos da nuvem são inválidos.");
   if(canonical(local)!==canonical(remote)){
@@ -307,6 +338,7 @@ function tgStopCloud(){
   tgCloudListeners.forEach(unsub=>unsub());
   tgCloudListeners=[];
   tgCloudStates={};
+  tgProfile=null;tgProfileError="";
   tgCloudStateLine();
 }
 function tgScheduleSave(part,wait=1100){
@@ -325,8 +357,9 @@ function tgLocalChanged(part){
   tgCloudStateLine();
 }
 async function tgPersistConfig(part){
-  const spec=TG_CONFIG_TYPES[part],state=tgCloudStates[part];
+  const spec=tgSpec(part),state=tgCloudStates[part];
   if(!state||!activeUser||!state.ready||state.writing||state.conflict||!state.dirty)return;
+  if(tgProfile && tgCurrentUserId()!==tgProfile.telegramUserId)return;
   if(!navigator.onLine){
     state.error="sem internet; a alteração local será enviada quando a conexão voltar";
     tgCloudStateLine();return;
@@ -338,13 +371,14 @@ async function tgPersistConfig(part){
   if(!spec.populated(payload)&&state.revision===0){
     state.dirty=false;tgCloudStateLine();return;
   }
+  if(state.shared && canonical(payload)===state.remoteCanonical){state.dirty=false;tgCloudStateLine();return;}
   const stringified=JSON.stringify(payload);
   if(new TextEncoder().encode(stringified).byteLength>750000){
     state.error="configurações muito grandes para salvar no Firebase";
     tgCloudStateLine();return;
   }
   const currentId=tgCurrentUserId();
-  if(state.owner && currentId && state.owner!==currentId){
+  if(part!=="drafts" && state.owner && currentId && state.owner!==currentId){
     state.conflict=true;tgCloudStateLine();return;
   }
   const generation=state.generation,expected=state.revision,ref=state.ref;
@@ -356,15 +390,16 @@ async function tgPersistConfig(part){
       const remote=snap.exists()?snap.data():null;
       if(Number(remote?.revision||0)!==expected)
         throw Object.assign(new Error("Configuração atualizada em outro computador."),{code:"controlepdc/telegram-config-conflito"});
-      if(remote?.telegramUserId && currentId && String(remote.telegramUserId)!==currentId)
+      if(part!=="drafts" && remote?.telegramUserId && currentId && String(remote.telegramUserId)!==currentId)
         throw Object.assign(new Error("Conta Telegram diferente."),{code:"controlepdc/telegram-conta-diferente"});
       const ownerId=String(remote?.telegramUserId||state.owner||currentId||"");
+      const settings=part==="drafts"?{groups:[],mappings:{},...(remote?.settings||{}),drafts:payload.drafts}:payload;
       transaction.set(ref,{version:1,revision:expected+1,telegramUserId:ownerId,
-        updatedAt:savedAt,settings:payload});
+        updatedAt:savedAt,settings});
       return ownerId;
     });
     if(session!==tgCloudSessionId||activeUser?.uid!==userId)return;
-    state.owner=owner;state.revision=expected+1;state.lastSaved=savedAt;
+    state.owner=owner;state.revision=expected+1;state.lastSaved=savedAt;state.remoteCanonical=canonical(payload);
     state.dirty=state.generation!==generation;state.conflict=false;
     if(state.dirty)tgScheduleSave(part,400);
   }catch(err){
@@ -384,7 +419,7 @@ async function tgPersistConfig(part){
     }
   }
 }
-function tgStartCloud(user){
+async function tgStartCloud(user){
   // Não publicar configurações de uma conta Google anterior em outra conta.
   const ownerKey="controle-pdc-telegram-google-owner-v1";
   try{
@@ -399,18 +434,53 @@ function tgStartCloud(user){
     localStorage.setItem(ownerKey,user.uid);
   }catch(_){/* Falha local será tratada pelo fluxo de persistência do Firebase. */}
   const session=tgCloudSessionId;
-  for(const [part,spec] of Object.entries(TG_CONFIG_TYPES)){
-    const ref=doc(firestore,"users",user.uid,"settings",spec.docId);
-    const state={userId:user.uid,session,ref,ready:false,revision:0,owner:"",lastSaved:"",
+  try{
+    const pointer=await getDocFromServer(tgPointer(user.uid));
+    if(session!==tgCloudSessionId||activeUser?.uid!==user.uid)return;
+    const profileOwner=pointer.data()?.ownerUid;
+    if(profileOwner){
+      const snap=await getDocFromServer(tgProfileRef(profileOwner));
+      if(session!==tgCloudSessionId||activeUser?.uid!==user.uid)return;
+      const profile=snap.data();
+      if(!profile||profile.ownerUid!==profileOwner)throw Error("Perfil não encontrado.");
+      tgProfile={...profile,ownerUid:profileOwner};
+      if(tgCurrentUserId()!==profile.telegramUserId){tgCloudStateLine();return;}
+      const unsub=onSnapshot(tgProfileRef(profileOwner),{includeMetadataChanges:true},snapshot=>{
+        if(session!==tgCloudSessionId||snapshot.metadata.fromCache||snapshot.metadata.hasPendingWrites)return;
+        if(!snapshot.exists()){tgProfileError="Perfil indisponível.";for(const state of Object.values(tgCloudStates))state.ready=false;}
+        else tgProfile={...snapshot.data(),ownerUid:profileOwner};
+        tgCloudStateLine();
+      },()=>{
+        if(session!==tgCloudSessionId)return;
+        tgProfileError="A autorização foi removida ou o perfil está indisponível. Volte aos vínculos privados.";
+        for(const state of Object.values(tgCloudStates))state.ready=false;
+        tgCloudStateLine();
+      });
+      tgCloudListeners.push(unsub);
+    }
+  }catch(err){
+    if(session!==tgCloudSessionId||activeUser?.uid!==user.uid)return;
+    tgProfileError="Não foi possível carregar o perfil ("+(err.code||err.message)+"). Nenhum vínculo foi sobrescrito.";
+    tgCloudStateLine();return;
+  }
+  const specs=tgProfile?{routing:tgSharedRouting,monitor:TG_CONFIG_TYPES.monitor,drafts:tgPrivateDrafts}:TG_CONFIG_TYPES;
+  for(const [part,spec] of Object.entries(specs)){
+    const shared=!!tgProfile&&part!=="drafts";
+    const ref=shared?tgSharedRef(tgProfile.ownerUid,part):doc(firestore,"users",user.uid,"settings",spec.docId);
+    const state={userId:user.uid,session,ref,spec,shared,remoteCanonical:null,ready:false,revision:0,owner:shared?tgProfile.telegramUserId:"",lastSaved:"",
       dirty:false,generation:0,writing:false,conflict:false,error:"",timer:null};
     tgCloudStates[part]=state;
     const unsub=onSnapshot(ref,{includeMetadataChanges:true},snapshot=>{
       if(session!==tgCloudSessionId||activeUser?.uid!==user.uid||
         snapshot.metadata.fromCache||snapshot.metadata.hasPendingWrites)return;
       const remote=snapshot.exists()?snapshot.data():null;
+      if(shared && tgCurrentUserId()!==tgProfile?.telegramUserId){state.needsRefresh=true;return;}
+      if(shared && !remote){state.error="Documento compartilhado não encontrado.";state.ready=false;tgCloudStateLine();return;}
       const owner=String(remote?.telegramUserId||"");
+      if(shared && owner!==tgProfile.telegramUserId){state.error="Identificação Telegram inválida no perfil.";state.ready=false;tgCloudStateLine();return;}
+      if(shared)state.remoteCanonical=canonical(remote.settings);
       const actual=tgCurrentUserId();
-      if(owner && actual && owner!==actual){
+      if(part!=="drafts" && owner && actual && owner!==actual){
         state.owner=owner;state.conflict=true;state.error="";state.ready=true;
         tgCloudStateLine();return;
       }
@@ -453,10 +523,22 @@ function tgStartCloud(user){
 window.addEventListener("pdc-telegram-config-changed",event=>{
   if(!activeUser || !Object.hasOwn(TG_CONFIG_TYPES,event?.detail?.section))return;
   tgLocalChanged(event.detail.section);
+  if(event.detail.section==="routing"&&tgProfile)tgLocalChanged("drafts");
 });
 window.addEventListener("tg-connection-changed",event=>{
   if(!activeUser)return;
   const id=tgCurrentUserId();
+  if(tgProfile){
+    if(id===tgProfile.telegramUserId){
+      if(!Object.keys(tgCloudStates).length){const user=activeUser;tgStopCloud();void tgStartCloud(user);}
+      else if(Object.values(tgCloudStates).some(x=>x.needsRefresh)){
+        if(Object.values(tgCloudStates).some(x=>x.dirty||x.writing)){for(const st of Object.values(tgCloudStates))if(st.needsRefresh)st.conflict=true;}
+        else {const user=activeUser;tgStopCloud();void tgStartCloud(user);}
+      }else for(const part of Object.keys(tgCloudStates))if(tgCloudStates[part].dirty)tgScheduleSave(part,250);
+    }
+    else tgCloudStateLine();
+    return;
+  }
   for(const [part,state] of Object.entries(tgCloudStates)){
     if(state.owner && id && state.owner!==id){state.conflict=true;continue;}
     if(id && !state.owner && state.ready && TG_CONFIG_TYPES[part].populated(TG_CONFIG_TYPES[part].read()))
@@ -472,7 +554,7 @@ window.addEventListener("online",()=>{
 });
 
 async function tgResolveConflict(keepLocal){
-  if(!activeUser||!navigator.onLine)return;
+  if(!activeUser||!navigator.onLine||tgProfileError||(tgProfile&&tgCurrentUserId()!==tgProfile.telegramUserId))return;
   const uid=activeUser.uid;
   if(keepLocal&&!confirm("Enviar as configurações DESTE PC para a nuvem? Isso substituirá as configurações remotas dos mesmos grupos/tópicos."))
     return;
@@ -481,7 +563,7 @@ async function tgResolveConflict(keepLocal){
     try{
       const snap=await getDocFromServer(state.ref);
       const remote=snap.exists()?snap.data():null;
-      if(remote?.telegramUserId&&tgCurrentUserId()&&remote.telegramUserId!==tgCurrentUserId())
+      if(part!=="drafts" && remote?.telegramUserId&&tgCurrentUserId()&&remote.telegramUserId!==tgCurrentUserId())
         throw new Error("Conta Telegram diferente; conecte a conta correta.");
       if(!keepLocal){
         if(remote)tgApplyRemote(uid,part,remote.settings);
@@ -490,6 +572,7 @@ async function tgResolveConflict(keepLocal){
         state.dirty=true;state.generation++;
       }
       state.revision=Number(remote?.revision||0);
+      if(state.shared)state.remoteCanonical=canonical(remote?.settings);
       state.owner=String(remote?.telegramUserId||"");
       state.lastSaved=remote?.updatedAt||"";
       state.conflict=false;state.error="";
@@ -498,7 +581,110 @@ async function tgResolveConflict(keepLocal){
   }
   tgCloudStateLine();
 }
+// Controls are inserted on each render of the Telegram connection pane.
+function tgRenderShareControls(status){
+  const host=status.parentElement;
+  if(!host)return;
+  let panel=host.querySelector("#tgSharedProfileControls");
+  if(!panel){
+    panel=document.createElement("div");panel.id="tgSharedProfileControls";panel.className="tg-auth-actions";
+    panel.innerHTML='<button type="button" class="btn btn-soft btn-small" id="tgShareAuthorize">Autorizar outro e-mail</button> <button type="button" class="btn btn-soft btn-small" id="tgShareJoin">Usar perfil compartilhado</button> <button type="button" class="btn btn-ghost btn-small" id="tgShareRevoke">Revogar e-mail</button> <button type="button" class="btn btn-ghost btn-small" id="tgShareLeave">Voltar aos vínculos privados</button><small id="tgShareInfo"></small>';
+    host.append(panel);
+  }
+  const owner=tgProfile?.ownerUid===activeUser?.uid;
+  const canShare=!!activeUser&&!!tgCurrentUserId()&&!tgProfileError&&(!tgProfile||owner);
+  panel.querySelector("#tgShareAuthorize").disabled=!canShare||tgProfileBusy;
+  panel.querySelector("#tgShareJoin").disabled=!activeUser||!tgCurrentUserId()||!!tgProfile||!!tgProfileError||tgProfileBusy;
+  panel.querySelector("#tgShareRevoke").hidden=!owner;
+  panel.querySelector("#tgShareRevoke").disabled=tgProfileBusy;
+  panel.querySelector("#tgShareLeave").hidden=!tgProfile&&!tgProfileError;
+  panel.querySelector("#tgShareLeave").disabled=tgProfileBusy;
+  panel.querySelector("#tgShareInfo").textContent=owner?"E-mails autorizados: "+(tgProfile.allowedEmails.join(", ")||"nenhum"):"O convite exige o e-mail Google autorizado e a mesma conta Telegram. Histórico, rascunhos e sessão não são compartilhados.";
+}
+function tgRequireSettled(){
+  const states=Object.values(tgCloudStates);
+  if(states.length<2||states.some(x=>!x.ready||x.dirty||x.writing||x.conflict||x.error))
+    throw Error("Aguarde a sincronização e resolva conflitos antes de mudar de perfil.");
+}
+function tgAssertSession(uid,session,id){
+  if(activeUser?.uid!==uid||tgCloudSessionId!==session||tgCurrentUserId()!==id)throw Error("A conta mudou. Tente novamente.");
+}
+async function tgShareAction(action){
+  if(tgProfileBusy||!activeUser)return;
+  const uid=activeUser.uid,session=tgCloudSessionId,id=tgCurrentUserId();
+  tgProfileBusy=true;tgCloudStateLine();
+  try{
+    if(action==="leave"){
+      if(!confirm("Voltar aos vínculos privados desta conta Google? O perfil compartilhado e os dados originais continuarão guardados."))return;
+      if(!tgProfileError&&Object.values(tgCloudStates).some(x=>x.dirty||x.writing))throw Error("Aguarde o salvamento.");
+      for(const [part,spec] of Object.entries(TG_CONFIG_TYPES))tgBackupConfig(uid,part,spec.read());
+      await setDoc(tgPointer(uid),{ownerUid:""});
+      if(activeUser?.uid!==uid)return;
+      tgStopCloud();
+      TG_CONFIG_TYPES.routing.apply({groups:[],mappings:{},drafts:{}});
+      TG_CONFIG_TYPES.monitor.apply({groups:[]});
+      void tgStartCloud(activeUser);return;
+    }
+    if(!id)throw Error("Conecte o Telegram primeiro.");
+    if(action==="join"){
+      if(tgProfile||tgProfileError)throw Error("Saia do perfil atual antes de vincular outro.");
+      tgRequireSettled();
+      const owner=(prompt("Cole o código do perfil fornecido pela conta proprietária:")||"").trim();
+      if(!owner)return;
+      if(!/^[A-Za-z0-9_-]{1,128}$/.test(owner))throw Error("Código inválido.");
+      const snap=await getDocFromServer(tgProfileRef(owner));
+      const profile=snap.data();
+      if(!profile||profile.ownerUid!==owner||profile.telegramUserId!==id)throw Error("Perfil inválido ou associado a outra conta Telegram.");
+      tgAssertSession(uid,session,id);tgRequireSettled();
+      if(!confirm("Usar os vínculos compartilhados? Os vínculos privados atuais ficarão guardados no Firebase."))return;
+      await setDoc(tgPointer(uid),{ownerUid:owner});
+      if(activeUser?.uid!==uid)return;
+      tgStopCloud();void tgStartCloud(activeUser);return;
+    }
+    if(tgProfile&&tgProfile.ownerUid!==uid)throw Error("Somente o proprietário pode autorizar ou revogar e-mails.");
+    tgRequireSettled();
+    const email=(prompt(action==="revoke"?"E-mail Google a revogar:":"E-mail Google que poderá acessar e editar os vínculos:")||"").trim().toLowerCase();
+    if(!email)return;
+    if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)||email.length>254)throw Error("E-mail inválido.");
+    const profileRef=tgProfileRef(uid);
+    const creating=!tgProfile;
+    await runTransaction(firestore,async tx=>{
+      const profileSnap=await tx.get(profileRef);
+      const profile=profileSnap.data();
+      if(profile&&profile.telegramUserId!==id)throw Error("Perfil já vinculado a outra conta Telegram.");
+      if(!profile&&action==="revoke")throw Error("Perfil inexistente.");
+      const emails=new Set(profile?.allowedEmails||[]);
+      if(action==="revoke")emails.delete(email);else emails.add(email);
+      if(emails.size>20)throw Error("Limite de 20 e-mails autorizados.");
+      tgAssertSession(uid,session,id);
+      if(!profile){
+        const routing=await tx.get(doc(firestore,"users",uid,"settings","telegramRouting"));
+        const monitor=await tx.get(doc(firestore,"users",uid,"settings","telegramMonitor"));
+        const route=routing.data(),mon=monitor.data();
+        for(const [part,source] of [["routing",route],["monitor",mon]]){
+          if(source?.telegramUserId&&source.telegramUserId!==id)throw Error("Configuração privada vinculada a outro Telegram.");
+          const expected=tgCloudStates[part]?.revision||0;
+          if(Number(source?.revision||0)!==expected)throw Error("Configuração alterada. Aguarde sincronização.");
+        }
+        const savedAt=new Date().toISOString();
+        const routingSettings={groups:route?.settings?.groups||[],mappings:route?.settings?.mappings||{}};
+        const monitorSettings={groups:mon?.settings?.groups||[]};
+        tx.set(profileRef,{ownerUid:uid,telegramUserId:id,allowedEmails:[...emails]});
+        tx.set(tgSharedRef(uid,"routing"),{version:1,revision:1,telegramUserId:id,updatedAt:savedAt,settings:routingSettings});
+        tx.set(tgSharedRef(uid,"monitor"),{version:1,revision:1,telegramUserId:id,updatedAt:savedAt,settings:monitorSettings});
+      }else tx.update(profileRef,{allowedEmails:[...emails]});
+      tx.set(tgPointer(uid),{ownerUid:uid});
+    });
+    if(activeUser?.uid!==uid)return;
+    if(creating){tgStopCloud();void tgStartCloud(activeUser);}
+    if(action==="authorize")prompt("E-mail autorizado. Copie este código e informe-o uma vez na outra conta Google:",uid);
+  }catch(err){alert("Não foi possível alterar o perfil: "+(err?.message||err));}
+  finally{tgProfileBusy=false;tgCloudStateLine();}
+}
 document.addEventListener("click",event=>{
+  const shareActions={tgShareAuthorize:"authorize",tgShareJoin:"join",tgShareRevoke:"revoke",tgShareLeave:"leave"};
+  const shareButton=event.target.closest("#tgShareAuthorize,#tgShareJoin,#tgShareRevoke,#tgShareLeave");
+  if(shareButton){void tgShareAction(shareActions[shareButton.id]);return;}
   if(event.target.closest("#tgCloudUseRemote"))tgResolveConflict(false);
   if(event.target.closest("#tgCloudUseLocal"))tgResolveConflict(true);
 });
