@@ -28,9 +28,9 @@ const validEmail=s=>/^[^\s<>@,;:\r\n]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,63}$/.test(s);
 const routeList=()=>[{id:"rh",reason:"Encaminhamento ao RH",email:settings.to},...settings.routes];
 function selectedRoute(){return routeList().find(x=>x.id===$("medReason").value)||routeList()[0];}
 function syncRoute(){$("medTo").value=selectedRoute().email||"";}
-function model(){const type=$("medType").value,n=$("medName").value.trim()||"[colaborador]",d=formatDate($("medDate").value)||"[data]",from=formatDate($("medStart").value),until=formatDate($("medEnd").value),reason=selectedRoute().reason;
+function model(){const type=$("medType").value,n=$("medName").value.trim()||"[colaborador]",d=formatDate($("medDate").value)||"[data]",from=formatDate($("medStart").value),until=formatDate($("medEnd").value);
 $("medSubject").value=type+" - "+n+" - "+d;
-$("medMessage").value=["Olá,","","Encaminho "+(type==="Atestado"?"o atestado":"o comprovante de comparecimento")+" em anexo.","Colaborador: "+n,"Data do documento: "+d,settings.unit?"Unidade: "+settings.unit:"",from||until?"Período: "+(from||"—")+" a "+(until||"—"):"","Finalidade: "+reason,"","Atenciosamente."].filter((line,i)=>line||i===1||i===10).join("\n");}
+$("medMessage").value=["Olá,","","Encaminho "+(type==="Atestado"?"o atestado":"o comprovante de comparecimento")+" em anexo.","Colaborador: "+n,"Data do documento: "+d,settings.unit?"Unidade: "+settings.unit:"",from||until?"Período: "+(from||"—")+" a "+(until||"—"):"","","Atenciosamente."].filter((line,i)=>line||i===1||i===7).join("\n");}
 function refreshModel(){const subject=$("medSubject").value,body=$("medMessage").value;model();if($("medSubject").dataset.edited)$("medSubject").value=subject;if($("medMessage").dataset.edited)$("medMessage").value=body;}
 $("medModel").onclick=()=>{delete $("medSubject").dataset.edited;delete $("medMessage").dataset.edited;model();};
 $("medClear").onclick=()=>{reset();say("");ui();};
