@@ -31,6 +31,7 @@ main{max-width:1280px;margin:0 auto;padding:clamp(19px,4vw,40px);outline:none}.e
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important}}
 
 .med-body{padding:20px;display:grid;gap:15px}.med-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}.med-field{display:grid;gap:5px;color:var(--muted);min-width:0;font-size:13px}.med-field input,.med-field select,.med-field textarea{width:100%;min-width:0;padding:10px;border:1px solid var(--line);border-radius:7px;background:var(--bg);color:var(--text);font:inherit}.med-field textarea{min-height:130px;resize:vertical}.med-actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.med-btn{background:var(--surface2);color:var(--text);border:1px solid var(--line);border-radius:7px;padding:9px 13px}.med-btn.primary{background:#236cc3;border-color:#347fd4;color:white;font-weight:650}.med-btn:disabled{opacity:.45;cursor:not-allowed}.med-note{font-size:12px;overflow-wrap:anywhere}.med-row{display:flex;justify-content:space-between;gap:10px;align-items:center;flex-wrap:wrap;padding:12px 0;border-bottom:1px solid var(--line)}#medFields{border:0;padding:0;margin:0;display:grid;gap:15px;min-width:0}#medResult,#medFilesList{overflow-wrap:anywhere}#medHistory{padding:0 20px 20px;color:var(--muted)}@media(max-width:760px){.med-grid{grid-template-columns:1fr}.med-body{padding:14px}}
+.med-group{margin:10px 0 18px;border:1px solid var(--line);border-radius:9px;overflow:hidden}.med-group summary{cursor:pointer;padding:12px 14px;background:var(--surface2);color:var(--text);font-weight:600}.med-group .med-row{margin:0 12px}.med-group .med-row:last-child{border-bottom:0}.med-group small{display:block;color:var(--muted);font-size:12px}#medSettings summary{cursor:pointer;color:var(--blue);font-weight:600}#medSettings[open]{border-bottom:1px solid var(--line)}
 </style>
 </head>
 <body>
@@ -63,11 +64,11 @@ main{max-width:1280px;margin:0 auto;padding:clamp(19px,4vw,40px);outline:none}.e
 <a class="nav-link" href="#pendencias" aria-label="Pendências" title="Pendências"><svg aria-hidden="true"><use href="#i-list"/></svg><span class="nav-label">Pendências</span></a>
 <a class="nav-link" href="#relatorios" aria-label="Relatórios" title="Relatórios"><svg aria-hidden="true"><use href="#i-chart"/></svg><span class="nav-label">Relatórios</span></a>
 </nav></div>
-<div class="sidebar-foot"><a class="nav-link" href="../" title="Voltar ao PDC" aria-label="Voltar ao PDC"><svg aria-hidden="true"><use href="#i-back"/></svg><span class="nav-label">Voltar ao PDC</span></a><div class="version">Versão 0.0.2</div></div>
+<div class="sidebar-foot"><a class="nav-link" href="../" title="Voltar ao PDC" aria-label="Voltar ao PDC"><svg aria-hidden="true"><use href="#i-back"/></svg><span class="nav-label">Voltar ao PDC</span></a><div class="version">Versão 0.0.3</div></div>
 </aside>
 <button class="scrim" id="scrim" type="button" aria-label="Fechar menu" tabindex="-1"></button>
 <div class="workspace">
-<header class="topbar"><div class="crumb">Administrativo / <strong id="crumb">Visão geral</strong></div><span class="stage">Estrutura inicial · 0.0.2</span></header>
+<header class="topbar"><div class="crumb">Administrativo / <strong id="crumb">Visão geral</strong></div><span class="stage">Estrutura inicial · 0.0.3</span></header>
 <main id="main" tabindex="-1">
 <div class="eyebrow">CENTRAL ADMINISTRATIVA</div>
 <h1 id="pageTitle">Visão geral</h1>
@@ -83,14 +84,17 @@ main{max-width:1280px;margin:0 auto;padding:clamp(19px,4vw,40px);outline:none}.e
 <section class="panel module" id="medicalDocs" hidden aria-label="Atestados e comprovantes de comparecimento">
 <div class="panel-head"><h2>Atestados e comprovantes de comparecimento</h2><p class="med-note">Envio por e-mail e arquivamento privado dos anexos em ZIP.</p></div>
 <div class="med-body"><p id="medAccount" role="status">Carregando autenticação Google…</p><div class="med-actions"><button class="med-btn" id="medLogin" type="button" disabled>Entrar com Google</button><button class="med-btn" id="medAuthorize" type="button" disabled>Autorizar Gmail</button></div><p class="med-note">O login é o mesmo do PDC. O Gmail exige permissão adicional somente para envio.</p></div>
+<details class="med-body" id="medSettings"><summary>Configurações do RH</summary><div class="med-grid"><label class="med-field">E-mail padrão do RH<input id="medDefaultTo" type="email" maxlength="254" autocomplete="off" disabled placeholder="Informe o e-mail oficial"></label><label class="med-field">Unidade / loja (opcional)<input id="medUnit" maxlength="100" disabled></label></div><div class="med-actions"><button type="button" class="med-btn" id="medSaveSettings" disabled>Salvar configurações</button></div><p class="med-note" id="medSettingsStatus" role="status">Configuração privada por conta Google.</p></details>
 <form id="medForm" class="med-body">
 <fieldset id="medFields" disabled>
 <div class="med-grid">
 <label class="med-field">Tipo de documento<select id="medType"><option>Atestado</option><option>Comprovante de comparecimento</option></select></label>
 <label class="med-field">Data do documento<input id="medDate" type="date" required></label>
-<label class="med-field">Colaborador<input id="medName" required maxlength="120" autocomplete="off"></label>
-<label class="med-field">E-mail do responsável<input id="medTo" type="email" required maxlength="254" autocomplete="off"></label>
+<label class="med-field">Colaborador<input id="medName" required maxlength="120" autocomplete="off" list="medNames"></label>
+<datalist id="medNames"></datalist>
+<label class="med-field">E-mail do RH<input id="medTo" type="email" required maxlength="254" autocomplete="off" readonly placeholder="Configure o destinatário do RH"></label>
 </div>
+<div class="med-grid"><label class="med-field">Período inicial (opcional)<input type="date" id="medStart"></label><label class="med-field">Período final (opcional)<input type="date" id="medEnd"></label></div>
 <label class="med-field">Assunto<input id="medSubject" required maxlength="180"></label>
 <label class="med-field">Mensagem<textarea id="medMessage" required maxlength="6000"></textarea></label>
 <div class="med-actions"><button class="med-btn" type="button" id="medModel">Restaurar modelo</button></div>
@@ -99,8 +103,8 @@ main{max-width:1280px;margin:0 auto;padding:clamp(19px,4vw,40px);outline:none}.e
 <div class="med-actions"><button class="med-btn primary" type="submit" id="medSend" disabled>Revisar e enviar</button><button class="med-btn" type="button" id="medClear">Limpar</button></div>
 </fieldset><p id="medResult" role="status" aria-live="polite"></p>
 </form>
-<div class="panel-head"><h2>Histórico de arquivos</h2><p class="med-note">Últimos 50 registros desta conta. Verifique a autorização do destinatário e exclua arquivos quando não forem mais necessários.</p><button class="med-btn" id="medRefresh" type="button" disabled>Atualizar histórico</button></div>
-<div id="medHistory"></div>
+<div class="panel-head"><h2>Histórico de arquivos</h2><p class="med-note">Registros agrupados por colaborador em ordem alfabética. Dentro de cada nome, os documentos mais recentes aparecem primeiro.</p><button class="med-btn" id="medRefresh" type="button" disabled>Atualizar histórico</button></div>
+<div class="med-body"><div class="med-grid"><label class="med-field">Buscar colaborador<input id="medSearch" type="search" placeholder="Digite o nome" disabled></label><label class="med-field">Tipo de documento<select id="medFilter" disabled><option value="">Todos</option><option>Atestado</option><option>Comprovante de comparecimento</option></select></label><label class="med-field">De<input id="medFrom" type="date" disabled></label><label class="med-field">Até<input id="medUntil" type="date" disabled></label></div><p id="medCount" class="med-note" role="status"></p></div><div id="medHistory"></div>
 </section>
 <section class="panel module" id="module" hidden><div class="panel-head"><h2 id="moduleTitle">Módulo</h2></div><div class="empty"><svg aria-hidden="true"><use href="#i-list"/></svg><strong>Estrutura inicial</strong><p>Este módulo ainda não possui funcionalidades ou registros. Seu conteúdo será definido nas próximas etapas.</p></div></section>
 </main></div>
@@ -123,6 +127,6 @@ document.getElementById("overview").hidden=!overview;document.getElementById("me
 links.forEach(a=>a.addEventListener("click",()=>{openMenu(false);main.focus({preventScroll:true});}));
 window.addEventListener("hashchange",render);render();
 </script>
-<script type="module" src="./atestados.js?v=1"></script>
+<script type="module" src="./atestados.js?v=2"></script>
 </body>
 </html>
