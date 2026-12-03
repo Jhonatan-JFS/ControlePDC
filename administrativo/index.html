@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#080b10">
 <title>ERP Administrativo | Controle PDC</title>
 <style>
-:root{color-scheme:dark;--bg:#080b10;--surface:#121820;--surface2:#18212b;--line:#303d4e;--text:#edf4fb;--muted:#a3b3c5;--blue:#68bcff;--rail:64px;--open:248px}
+:root{color-scheme:dark;--bg:#080b10;--surface:#121820;--surface2:#18212b;--line:#303d4e;--text:#edf4fb;--muted:#a3b3c5;--blue:#68bcff;--rail:64px;--open:278px}
 *{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 50% -100px,#1a2e43,transparent 540px),var(--bg);color:var(--text);font:14px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}button,a{-webkit-tap-highlight-color:transparent}button{font:inherit;cursor:pointer}a{color:inherit;text-decoration:none}button:focus-visible,a:focus-visible,main:focus-visible{outline:2px solid var(--blue);outline-offset:-2px}svg{width:21px;height:21px;flex:none;stroke:currentColor;stroke-width:1.65;stroke-linecap:round;stroke-linejoin:round;fill:none}
 .sidebar{position:fixed;inset:0 auto 0 0;z-index:20;width:var(--rail);background:var(--surface);border-right:1px solid var(--line);display:flex;flex-direction:column;overflow:hidden;transition:width .18s ease,box-shadow .18s ease}
 .sidebar.open{width:var(--open);box-shadow:16px 0 40px #0008}
@@ -29,6 +29,8 @@ main{max-width:1280px;margin:0 auto;padding:clamp(19px,4vw,40px);outline:none}.e
 [hidden]{display:none!important}
 @media(max-width:760px){.cards{grid-template-columns:1fr;gap:9px}.card{min-height:80px;padding:13px}.metric{font-size:22px;margin-top:4px}.topbar{height:60px}.brand{height:60px;min-height:60px}.stage{display:none}.crumb{font-size:12px}.sidebar.open{width:min(var(--open),calc(100vw - 40px))}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important}}
+
+.med-body{padding:20px;display:grid;gap:15px}.med-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}.med-field{display:grid;gap:5px;color:var(--muted);min-width:0;font-size:13px}.med-field input,.med-field select,.med-field textarea{width:100%;min-width:0;padding:10px;border:1px solid var(--line);border-radius:7px;background:var(--bg);color:var(--text);font:inherit}.med-field textarea{min-height:130px;resize:vertical}.med-actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.med-btn{background:var(--surface2);color:var(--text);border:1px solid var(--line);border-radius:7px;padding:9px 13px}.med-btn.primary{background:#236cc3;border-color:#347fd4;color:white;font-weight:650}.med-btn:disabled{opacity:.45;cursor:not-allowed}.med-note{font-size:12px;overflow-wrap:anywhere}.med-row{display:flex;justify-content:space-between;gap:10px;align-items:center;flex-wrap:wrap;padding:12px 0;border-bottom:1px solid var(--line)}#medFields{border:0;padding:0;margin:0;display:grid;gap:15px;min-width:0}#medResult,#medFilesList{overflow-wrap:anywhere}#medHistory{padding:0 20px 20px;color:var(--muted)}@media(max-width:760px){.med-grid{grid-template-columns:1fr}.med-body{padding:14px}}
 </style>
 </head>
 <body>
@@ -53,6 +55,7 @@ main{max-width:1280px;margin:0 auto;padding:clamp(19px,4vw,40px);outline:none}.e
 <div class="nav-caption" aria-hidden="true">GERENCIAMENTO</div>
 <a class="nav-link" href="#visao-geral" aria-label="Visão geral" title="Visão geral" aria-current="page"><svg aria-hidden="true"><use href="#i-home"/></svg><span class="nav-label">Visão geral</span></a>
 <a class="nav-link" href="#documentos" aria-label="Documentos" title="Documentos"><svg aria-hidden="true"><use href="#i-doc"/></svg><span class="nav-label">Documentos</span></a>
+<a class="nav-link" href="#atestados" aria-label="Atestados e comprovantes" title="Atestados e comprovantes"><svg aria-hidden="true"><use href="#i-doc"/></svg><span class="nav-label">Atestados e comprovantes</span></a>
 <a class="nav-link" href="#equipamentos" aria-label="Equipamentos" title="Equipamentos"><svg aria-hidden="true"><use href="#i-monitor"/></svg><span class="nav-label">Equipamentos</span></a>
 <a class="nav-link" href="#materiais" aria-label="Materiais" title="Materiais"><svg aria-hidden="true"><use href="#i-box"/></svg><span class="nav-label">Materiais</span></a>
 <a class="nav-link" href="#suprimentos" aria-label="Suprimentos" title="Suprimentos"><svg aria-hidden="true"><use href="#i-print"/></svg><span class="nav-label">Suprimentos</span></a>
@@ -60,11 +63,11 @@ main{max-width:1280px;margin:0 auto;padding:clamp(19px,4vw,40px);outline:none}.e
 <a class="nav-link" href="#pendencias" aria-label="Pendências" title="Pendências"><svg aria-hidden="true"><use href="#i-list"/></svg><span class="nav-label">Pendências</span></a>
 <a class="nav-link" href="#relatorios" aria-label="Relatórios" title="Relatórios"><svg aria-hidden="true"><use href="#i-chart"/></svg><span class="nav-label">Relatórios</span></a>
 </nav></div>
-<div class="sidebar-foot"><a class="nav-link" href="../" title="Voltar ao PDC" aria-label="Voltar ao PDC"><svg aria-hidden="true"><use href="#i-back"/></svg><span class="nav-label">Voltar ao PDC</span></a><div class="version">Versão 0.0.1</div></div>
+<div class="sidebar-foot"><a class="nav-link" href="../" title="Voltar ao PDC" aria-label="Voltar ao PDC"><svg aria-hidden="true"><use href="#i-back"/></svg><span class="nav-label">Voltar ao PDC</span></a><div class="version">Versão 0.0.2</div></div>
 </aside>
 <button class="scrim" id="scrim" type="button" aria-label="Fechar menu" tabindex="-1"></button>
 <div class="workspace">
-<header class="topbar"><div class="crumb">Administrativo / <strong id="crumb">Visão geral</strong></div><span class="stage">Estrutura inicial · 0.0.1</span></header>
+<header class="topbar"><div class="crumb">Administrativo / <strong id="crumb">Visão geral</strong></div><span class="stage">Estrutura inicial · 0.0.2</span></header>
 <main id="main" tabindex="-1">
 <div class="eyebrow">CENTRAL ADMINISTRATIVA</div>
 <h1 id="pageTitle">Visão geral</h1>
@@ -76,6 +79,28 @@ main{max-width:1280px;margin:0 auto;padding:clamp(19px,4vw,40px);outline:none}.e
 <div class="card"><div class="card-title"><svg aria-hidden="true"><use href="#i-alert"/></svg>Ocorrências</div><div class="metric" aria-label="Não disponível">—</div></div>
 </div>
 <div class="panel"><div class="panel-head"><h2>Atividades recentes</h2></div><div class="empty"><svg aria-hidden="true"><use href="#i-clock"/></svg><strong>Área em preparação</strong><p>As atividades serão exibidas após a implementação dos módulos administrativos.</p></div></div>
+</section>
+<section class="panel module" id="medicalDocs" hidden aria-label="Atestados e comprovantes de comparecimento">
+<div class="panel-head"><h2>Atestados e comprovantes de comparecimento</h2><p class="med-note">Envio por e-mail e arquivamento privado dos anexos em ZIP.</p></div>
+<div class="med-body"><p id="medAccount" role="status">Carregando autenticação Google…</p><div class="med-actions"><button class="med-btn" id="medLogin" type="button" disabled>Entrar com Google</button><button class="med-btn" id="medAuthorize" type="button" disabled>Autorizar Gmail</button></div><p class="med-note">O login é o mesmo do PDC. O Gmail exige permissão adicional somente para envio.</p></div>
+<form id="medForm" class="med-body">
+<fieldset id="medFields" disabled>
+<div class="med-grid">
+<label class="med-field">Tipo de documento<select id="medType"><option>Atestado</option><option>Comprovante de comparecimento</option></select></label>
+<label class="med-field">Data do documento<input id="medDate" type="date" required></label>
+<label class="med-field">Colaborador<input id="medName" required maxlength="120" autocomplete="off"></label>
+<label class="med-field">E-mail do responsável<input id="medTo" type="email" required maxlength="254" autocomplete="off"></label>
+</div>
+<label class="med-field">Assunto<input id="medSubject" required maxlength="180"></label>
+<label class="med-field">Mensagem<textarea id="medMessage" required maxlength="6000"></textarea></label>
+<div class="med-actions"><button class="med-btn" type="button" id="medModel">Restaurar modelo</button></div>
+<label class="med-field">Arquivos (PDF ou imagens)<input type="file" id="medFiles" multiple required accept=".pdf,.jpg,.jpeg,.png,.webp"></label>
+<p class="med-note" id="medFilesList"></p><p class="med-note">Limite inicial: 5 MB no total e até 20 arquivos. O site salva um ZIP privado antes de enviar os anexos originais. Não inclua CID ou diagnóstico na mensagem.</p>
+<div class="med-actions"><button class="med-btn primary" type="submit" id="medSend" disabled>Revisar e enviar</button><button class="med-btn" type="button" id="medClear">Limpar</button></div>
+</fieldset><p id="medResult" role="status" aria-live="polite"></p>
+</form>
+<div class="panel-head"><h2>Histórico de arquivos</h2><p class="med-note">Últimos 50 registros desta conta. Verifique a autorização do destinatário e exclua arquivos quando não forem mais necessários.</p><button class="med-btn" id="medRefresh" type="button" disabled>Atualizar histórico</button></div>
+<div id="medHistory"></div>
 </section>
 <section class="panel module" id="module" hidden><div class="panel-head"><h2 id="moduleTitle">Módulo</h2></div><div class="empty"><svg aria-hidden="true"><use href="#i-list"/></svg><strong>Estrutura inicial</strong><p>Este módulo ainda não possui funcionalidades ou registros. Seu conteúdo será definido nas próximas etapas.</p></div></section>
 </main></div>
@@ -94,9 +119,10 @@ hover.addEventListener("change",()=>openMenu(false));
 function render(){const requested=location.hash.slice(1),key=sections.has(requested)?requested:"visao-geral",title=sections.get(key),overview=key==="visao-geral";
 links.forEach(a=>{if(a.hash==="#"+key)a.setAttribute("aria-current","page");else a.removeAttribute("aria-current");});
 document.getElementById("crumb").textContent=title;document.getElementById("pageTitle").textContent=title;document.getElementById("pageDescription").textContent=overview?"Central de controle administrativo da loja.":"Área administrativa · "+title;
-document.getElementById("overview").hidden=!overview;document.getElementById("module").hidden=overview;document.getElementById("moduleTitle").textContent=title;document.title=title+" | ERP Administrativo";}
+document.getElementById("overview").hidden=!overview;document.getElementById("medicalDocs").hidden=key!=="atestados";document.getElementById("module").hidden=overview||key==="atestados";document.getElementById("moduleTitle").textContent=title;document.title=title+" | ERP Administrativo";}
 links.forEach(a=>a.addEventListener("click",()=>{openMenu(false);main.focus({preventScroll:true});}));
 window.addEventListener("hashchange",render);render();
 </script>
+<script type="module" src="./atestados.js?v=1"></script>
 </body>
 </html>
