@@ -317,7 +317,7 @@ function tgCloudStateLine(){
 window.TelegramCloudSync={refreshStatus:tgCloudStateLine};
 
 function tgBackupConfig(uid,part,value){
-  if(!(tgSpec(part)?.populated(value)))return;
+  if(!(TG_CONFIG_TYPES[part]||tgSpec(part))?.populated(value))return;
   try{
     localStorage.setItem("controle-pdc-telegram-config-backup-"+uid+"-"+part,
       JSON.stringify({at:new Date().toISOString(),config:value}));
@@ -343,7 +343,7 @@ function tgStopCloud(){
 }
 function tgScheduleSave(part,wait=1100){
   const state=tgCloudStates[part];
-  if(!state||!state.ready||state.conflict||state.writing||!state.dirty)return;
+  if(!state||!state.ready||state.conflict||state.writing||!state.dirty||tgProfileError)return;
   if(state.timer)clearTimeout(state.timer);
   state.timer=setTimeout(()=>{state.timer=null;tgPersistConfig(part);},wait);
   tgCloudStateLine();
@@ -358,7 +358,7 @@ function tgLocalChanged(part){
 }
 async function tgPersistConfig(part){
   const spec=tgSpec(part),state=tgCloudStates[part];
-  if(!state||!activeUser||!state.ready||state.writing||state.conflict||!state.dirty)return;
+  if(!state||!activeUser||!state.ready||state.writing||state.conflict||!state.dirty||tgProfileError)return;
   if(tgProfile && tgCurrentUserId()!==tgProfile.telegramUserId)return;
   if(!navigator.onLine){
     state.error="sem internet; a alteração local será enviada quando a conexão voltar";
@@ -591,7 +591,7 @@ function tgRenderShareControls(status){
     panel.innerHTML='<button type="button" class="btn btn-soft btn-small" id="tgShareAuthorize">Autorizar outro e-mail</button> <button type="button" class="btn btn-soft btn-small" id="tgShareJoin">Usar perfil compartilhado</button> <button type="button" class="btn btn-ghost btn-small" id="tgShareRevoke">Revogar e-mail</button> <button type="button" class="btn btn-ghost btn-small" id="tgShareLeave">Voltar aos vínculos privados</button><small id="tgShareInfo"></small>';
     host.append(panel);
   }
-  const owner=tgProfile?.ownerUid===activeUser?.uid;
+  const owner=!!tgProfile&&!!activeUser&&tgProfile.ownerUid===activeUser.uid;
   const canShare=!!activeUser&&!!tgCurrentUserId()&&!tgProfileError&&(!tgProfile||owner);
   panel.querySelector("#tgShareAuthorize").disabled=!canShare||tgProfileBusy;
   panel.querySelector("#tgShareJoin").disabled=!activeUser||!tgCurrentUserId()||!!tgProfile||!!tgProfileError||tgProfileBusy;
