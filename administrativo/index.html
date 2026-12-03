@@ -33,6 +33,7 @@ main{max-width:1280px;margin:0 auto;padding:clamp(19px,4vw,40px);outline:none}.e
 .med-body{padding:20px;display:grid;gap:15px}.med-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}.med-field{display:grid;gap:5px;color:var(--muted);min-width:0;font-size:13px}.med-field input,.med-field select,.med-field textarea{width:100%;min-width:0;padding:10px;border:1px solid var(--line);border-radius:7px;background:var(--bg);color:var(--text);font:inherit}.med-field textarea{min-height:130px;resize:vertical}.med-actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.med-btn{background:var(--surface2);color:var(--text);border:1px solid var(--line);border-radius:7px;padding:9px 13px}.med-btn.primary{background:#236cc3;border-color:#347fd4;color:white;font-weight:650}.med-btn:disabled{opacity:.45;cursor:not-allowed}.med-note{font-size:12px;overflow-wrap:anywhere}.med-row{display:flex;justify-content:space-between;gap:10px;align-items:center;flex-wrap:wrap;padding:12px 0;border-bottom:1px solid var(--line)}#medFields{border:0;padding:0;margin:0;display:grid;gap:15px;min-width:0}#medResult,#medFilesList{overflow-wrap:anywhere}#medHistory{padding:0 20px 20px;color:var(--muted)}@media(max-width:760px){.med-grid{grid-template-columns:1fr}.med-body{padding:14px}}
 .med-group{margin:10px 0 18px;border:1px solid var(--line);border-radius:9px;overflow:hidden}.med-group summary{cursor:pointer;padding:12px 14px;background:var(--surface2);color:var(--text);font-weight:600}.med-group .med-row{margin:0 12px}.med-group .med-row:last-child{border-bottom:0}.med-group small{display:block;color:var(--muted);font-size:12px}#medSettings summary{cursor:pointer;color:var(--blue);font-weight:600}#medSettings[open]{border-bottom:1px solid var(--line)}
 .med-export{border-bottom:1px solid var(--line)}.med-export .med-actions{align-items:end}.med-export select{min-width:180px}
+.med-share{border:1px solid var(--line);border-radius:9px;margin:0 16px 16px;background:var(--surface2)}
 </style>
 </head>
 <body>
@@ -65,11 +66,11 @@ main{max-width:1280px;margin:0 auto;padding:clamp(19px,4vw,40px);outline:none}.e
 <a class="nav-link" href="#pendencias" aria-label="Pendências" title="Pendências"><svg aria-hidden="true"><use href="#i-list"/></svg><span class="nav-label">Pendências</span></a>
 <a class="nav-link" href="#relatorios" aria-label="Relatórios" title="Relatórios"><svg aria-hidden="true"><use href="#i-chart"/></svg><span class="nav-label">Relatórios</span></a>
 </nav></div>
-<div class="sidebar-foot"><a class="nav-link" href="../" title="Voltar ao PDC" aria-label="Voltar ao PDC"><svg aria-hidden="true"><use href="#i-back"/></svg><span class="nav-label">Voltar ao PDC</span></a><div class="version">Versão 0.0.8</div></div>
+<div class="sidebar-foot"><a class="nav-link" href="../" title="Voltar ao PDC" aria-label="Voltar ao PDC"><svg aria-hidden="true"><use href="#i-back"/></svg><span class="nav-label">Voltar ao PDC</span></a><div class="version">Versão 0.0.9</div></div>
 </aside>
 <button class="scrim" id="scrim" type="button" aria-label="Fechar menu" tabindex="-1"></button>
 <div class="workspace">
-<header class="topbar"><div class="crumb">Administrativo / <strong id="crumb">Visão geral</strong></div><span class="stage">Estrutura inicial · 0.0.8</span></header>
+<header class="topbar"><div class="crumb">Administrativo / <strong id="crumb">Visão geral</strong></div><span class="stage">Estrutura inicial · 0.0.9</span></header>
 <main id="main" tabindex="-1">
 <div class="eyebrow">CENTRAL ADMINISTRATIVA</div>
 <h1 id="pageTitle">Visão geral</h1>
@@ -84,7 +85,7 @@ main{max-width:1280px;margin:0 auto;padding:clamp(19px,4vw,40px);outline:none}.e
 </section>
 <section class="panel module" id="medicalDocs" hidden aria-label="Atestados e comprovantes de comparecimento">
 <div class="panel-head"><h2>Atestados e comprovantes de comparecimento</h2><p class="med-note">Envio por e-mail e arquivamento privado dos anexos em ZIP.</p></div>
-<div class="med-body"><p id="medAccount" role="status">Carregando autenticação Google…</p><div class="med-actions"><button class="med-btn" id="medLogin" type="button" disabled>Entrar com Google</button><button class="med-btn" id="medAuthorize" type="button" disabled>Autorizar Gmail</button></div><p class="med-note">O login é o mesmo do PDC. A permissão de envio do Gmail será solicitada quando necessário. <a href="https://console.cloud.google.com/apis/library/gmail.googleapis.com?project=controlepdc-41408" target="_blank" rel="noopener noreferrer" style="color:var(--blue);text-decoration:underline">Configurar API Gmail</a>.</p></div>
+<div class="med-body"><p id="medAccount" role="status">Carregando autenticação Google…</p><div class="med-actions"><button class="med-btn" id="medLogin" type="button" disabled>Entrar com Google</button><button class="med-btn" id="medAuthorize" type="button" disabled hidden>Autorizar Gmail</button></div><p class="med-note">O login Google protege o arquivo privado. O compartilhamento utiliza o menu do Android, sem autorização da API Gmail.</p></div>
 <details class="med-body" id="medSettings"><summary>Configuração de destinatários</summary><div class="med-grid"><label class="med-field">E-mail padrão do RH<input id="medDefaultTo" type="email" maxlength="254" autocomplete="off" disabled placeholder="Informe o e-mail oficial"></label><label class="med-field">Unidade / loja (opcional)<input id="medUnit" maxlength="100" disabled></label></div><div class="med-actions"><button type="button" class="med-btn" id="medSaveSettings" disabled>Salvar configurações</button></div><div class="med-grid"><label class="med-field">E-mail adicional<input id="medRouteEmail" type="email" maxlength="254" disabled></label></div><div class="med-actions"><button type="button" class="med-btn" id="medAddRoute" disabled>Adicionar destino</button></div><div id="medRoutes"></div><p class="med-note" id="medSettingsStatus" role="status">Configuração privada por conta Google.</p></details>
 <form id="medForm" class="med-body">
 <fieldset id="medFields" disabled>
@@ -100,10 +101,11 @@ main{max-width:1280px;margin:0 auto;padding:clamp(19px,4vw,40px);outline:none}.e
 <label class="med-field">Mensagem<textarea id="medMessage" required maxlength="6000"></textarea></label>
 <div class="med-actions"><button class="med-btn" type="button" id="medModel">Restaurar modelo</button></div>
 <label class="med-field">Arquivos (PDF ou imagens)<input type="file" id="medFiles" multiple required accept=".pdf,.jpg,.jpeg,.png,.webp"></label>
-<p class="med-note" id="medFilesList"></p><p class="med-note">Limite inicial: 5 MB no total e até 20 arquivos. O site salva um ZIP privado antes de enviar os anexos originais. Não inclua CID ou diagnóstico na mensagem.</p>
-<div class="med-actions"><button class="med-btn primary" type="submit" id="medSend" disabled>Revisar e enviar</button><button class="med-btn" type="button" id="medClear">Limpar</button></div>
+<p class="med-note" id="medFilesList"></p><p class="med-note">Limite inicial: 5 MB no total e até 20 arquivos. O site salva um ZIP privado antes de compartilhar os anexos originais. Não inclua CID ou diagnóstico na mensagem.</p>
+<div class="med-actions"><button class="med-btn primary" type="submit" id="medSend" disabled>Salvar e preparar envio</button><button class="med-btn" type="button" id="medClear">Limpar</button></div>
 </fieldset><p id="medResult" role="status" aria-live="polite"></p>
 </form>
+<section id="medSharePanel" class="med-body med-share" hidden aria-label="Compartilhamento preparado"><h2>Compartilhar com Gmail</h2><p id="medShareInfo"></p><label class="med-field">Destinatário para copiar<input id="medShareTo" readonly></label><div class="med-actions"><button type="button" class="med-btn" id="medCopyTo">Copiar e-mail</button><button type="button" class="med-btn" id="medCopyMessage">Copiar mensagem</button></div><p class="med-note">Selecione Gmail no menu de compartilhamento. Confira os anexos, assunto e mensagem no aplicativo e cole o destinatário no campo Para, se necessário. O compartilhamento não confirma o envio.</p><div class="med-actions"><button type="button" class="med-btn primary" id="medShareNow">Compartilhar com Gmail</button><button type="button" class="med-btn" id="medShareConfirm">Confirmar envio realizado</button><button type="button" class="med-btn" id="medShareClose">Fechar</button></div><p id="medShareStatus" role="status" aria-live="polite"></p></section>
 <div class="panel-head"><h2>Histórico de arquivos</h2><p class="med-note">Registros agrupados por colaborador em ordem alfabética. Dentro de cada nome, os documentos mais recentes aparecem primeiro.</p><div class="med-actions"><button class="med-btn" id="medRefresh" type="button" disabled>Atualizar histórico</button></div></div>
 <div class="med-body med-export"><h2>Exportar pasta de documentos</h2><div class="med-actions"><label class="med-field">Mês / ano<select id="medExportMonth" disabled><option value="">Todos os meses</option></select></label><button class="med-btn primary" type="button" id="medExportZip" disabled>Baixar pasta completa (ZIP)</button></div><p class="med-note">O ZIP é gerado novamente com todos os documentos arquivados no período, inclusive os ainda não enviados. Os filtros de pesquisa abaixo não restringem a exportação. Limite inicial: 100 MB por exportação.</p><p class="med-note" id="medExportStatus" role="status" aria-live="polite"></p></div>
 <div class="med-body"><div class="med-grid"><label class="med-field">Buscar colaborador<input id="medSearch" type="search" placeholder="Digite o nome" disabled></label><label class="med-field">Tipo de documento<select id="medFilter" disabled><option value="">Todos</option><option>Atestado</option><option>Comprovante de comparecimento</option></select></label><label class="med-field">De<input id="medFrom" type="date" disabled></label><label class="med-field">Até<input id="medUntil" type="date" disabled></label></div><p id="medCount" class="med-note" role="status"></p></div><div id="medHistory"></div>
@@ -129,6 +131,6 @@ document.getElementById("overview").hidden=!overview;document.getElementById("me
 links.forEach(a=>a.addEventListener("click",()=>{openMenu(false);main.focus({preventScroll:true});}));
 window.addEventListener("hashchange",render);render();
 </script>
-<script type="module" src="./atestados.js?v=7"></script>
+<script type="module" src="./atestados.js?v=8"></script>
 </body>
 </html>
