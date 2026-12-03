@@ -4,5 +4,67 @@ service cloud.firestore {
     match /users/{userId}/{document=**} {
       allow read, write: if request.auth != null && request.auth.uid == userId;
     }
+
+    function isOwner(ownerUid) {
+      return request.auth != null && request.auth.uid == ownerUid;
+    }
+
+    function canUse(ownerUid, profile) {
+      return isOwner(ownerUid) || (
+        request.auth != null &&
+        request.auth.token.email_verified == true &&
+        request.auth.token.email is string &&
+        request.auth.token.email.lower() in profile.allowedEmails
+      );
+    }
+
+    function validProfile(ownerUid) {
+      let p = request.resource.data;
+      return p.keys().hasOnly(['ownerUid', 'telegramUserId', 'allowedEmails']) &&
+        p.ownerUid == ownerUid &&
+        p.telegramUserId is string &&
+        p.telegramUserId.matches('^[0-9]{1,30}$') &&
+        p.allowedEmails is list &&
+        p.allowedEmails.size() <= 20;
+    }
+
+    function validSettings(part, profile) {
+      let p = request.resource.data;
+      return p.keys().hasOnly(['version', 'revision', 'telegramUserId', 'updatedAt', 'settings']) &&
+        p.version == 1 && p.revision is int && p.revision > 0 &&
+        p.telegramUserId == profile.telegramUserId &&
+        p.updatedAt is string && p.settings is map &&
+        p.settings.groups is list &&
+        ((part == 'routing' &&
+          p.settings.keys().hasOnly(['groups','mappings']) && p.settings.mappings is map) ||
+         (part == 'monitor' && p.settings.keys().hasOnly(['groups'])));
+    }
+
+    match /telegramProfiles/{ownerUid} {
+      // An invitation code identifies a profile; only its owner or a verified
+      // authorized email can read it. No collection-wide discovery is allowed.
+      allow get: if isOwner(ownerUid) || canUse(ownerUid, resource.data);
+      allow list, delete: if false;
+      allow create: if isOwner(ownerUid) && validProfile(ownerUid);
+      allow update: if isOwner(ownerUid) && validProfile(ownerUid) &&
+        request.resource.data.telegramUserId == resource.data.telegramUserId;
+
+      match /settings/{part} {
+        function profile() {
+          return get(/databases/$(database)/documents/telegramProfiles/$(ownerUid)).data;
+        }
+        function profileAfter() {
+          return getAfter(/databases/$(database)/documents/telegramProfiles/$(ownerUid)).data;
+        }
+        allow get: if (part == 'routing' || part == 'monitor') &&
+          canUse(ownerUid, profile());
+        allow create: if isOwner(ownerUid) &&
+          validSettings(part, profileAfter()) && request.resource.data.revision == 1;
+        allow update: if canUse(ownerUid, profile()) &&
+          validSettings(part, profile()) &&
+          request.resource.data.revision == resource.data.revision + 1;
+        allow list, delete: if false;
+      }
+    }
   }
 }
