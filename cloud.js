@@ -503,7 +503,11 @@ document.addEventListener("click",event=>{
   if(event.target.closest("#tgCloudUseLocal"))tgResolveConflict(true);
 });
 
+let centralUnsubscribe=null,centralUid=null;
+window.addEventListener('central-settings-change',async e=>{const uid=activeUser?.uid;if(!uid||uid!==centralUid)return;try{const ref=doc(firestore,'users',uid,'settings','centralWorkspace');const values=e.detail;await runTransaction(firestore,async tx=>{tx.set(ref,{version:1,modules:values},{merge:true});});if(activeUser?.uid===uid)window.CentralWorkspace?.settingsStatus('Preferências sincronizadas.');}catch(err){window.CentralWorkspace?.settingsStatus('Não foi possível salvar: '+(err.code||err.message),true);}});
 onAuthStateChanged(auth, user => {
+  centralUnsubscribe?.();centralUnsubscribe=null;centralUid=user?.uid||null;window.CentralWorkspace?.setAccount(centralUid);
+  if(user){const uid=user.uid;centralUnsubscribe=onSnapshot(doc(firestore,'users',uid,'settings','centralWorkspace'),snap=>{if(centralUid===uid)window.CentralWorkspace?.applySettings(snap.data()?.modules||{});},err=>window.CentralWorkspace?.settingsStatus('Configurações indisponíveis: '+err.code,true));}
   stopWatching();
   tgStopCloud();
   if (!user) {

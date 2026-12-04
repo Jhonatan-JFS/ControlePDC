@@ -153,12 +153,12 @@
           topics:[...new Map(topics.map(t=>[t.id,{id:t.id,name:String(t.name||t.id).slice(0,120),startAt:typeof t.startAt==="string"?t.startAt:""}])).values()]
         });
       }
-      return {groups:selected};
+      return {groups:selected,reportSources:saved.reportSources&&typeof saved.reportSources==='object'&&!Array.isArray(saved.reportSources)?saved.reportSources:{}};
     }catch(_){return {groups:[]};}
   }
   function saveMonitorSelection(config){
     try{
-      localStorage.setItem(MONITOR_SELECTION_KEY,JSON.stringify({groups:config.groups}));
+      localStorage.setItem(MONITOR_SELECTION_KEY,JSON.stringify({groups:config.groups,reportSources:config.reportSources??readMonitorSelection().reportSources??{}}));
       window.dispatchEvent(new CustomEvent("pdc-telegram-config-changed",{detail:{section:"monitor"}}));
       return true;
     }catch(_){throw new Error("Não foi possível salvar os grupos monitorados neste navegador.");}
@@ -171,14 +171,14 @@
     // O próprio leitor valida nomes, tópicos, IDs e limites.
     const old=localStorage.getItem(MONITOR_SELECTION_KEY);
     try{
-      localStorage.setItem(MONITOR_SELECTION_KEY,JSON.stringify({groups:payload.groups}));
+      localStorage.setItem(MONITOR_SELECTION_KEY,JSON.stringify({groups:payload.groups,reportSources:payload.reportSources||{}}));
       const checked=readMonitorSelection();
       localStorage.setItem(MONITOR_SELECTION_KEY,JSON.stringify(checked));
       if(!checked.groups.some(g=>g.id===activeMonitorGroup)){
         activeMonitorGroup=checked.groups[0]?.id||"";activeMonitorTopic="all";
       }
       renderMonitor();
-      renderSyncSettings();
+      renderSyncSettings();window.dispatchEvent(new CustomEvent('central-monitor-config-applied'));
     }catch(e){
       if(old===null)localStorage.removeItem(MONITOR_SELECTION_KEY);
       else localStorage.setItem(MONITOR_SELECTION_KEY,old);
@@ -1139,10 +1139,77 @@
   });
   window.addEventListener("tg-connection-changed",renderMonitor);
   window.addEventListener("tg-groups-updated",renderMonitor);
+
+  function reportSources(){
+    const cfg=readMonitorSelection(),all=[];
+    for(const g of cfg.groups){for(const t of g.isForum?g.topics:[null]){
+      all.push({key:g.id+":topic:"+(t?.id??"all"),group:g,topicId:t?.id??null,name:g.name+(t?" / "+t.name:""),validity:window.TelegramValidity?.sourceKind(g.name,t?.name)||""});
+    }}return all;
+  }
+  function setReportSources(mapping){
+    const cfg=readMonitorSelection(),allowed=new Set(reportSources().map(x=>x.key)),clean={};
+    for(const kind of ["preco","produto","validade_abaixou","validade_retornou"]){
+      clean[kind]=[...new Set((Array.isArray(mapping[kind])?mapping[kind]:[]).filter(x=>allowed.has(x)))];
+    }
+    return saveMonitorSelection({...cfg,reportSources:clean});
+  }
+  async function fetchReportPeriod(keys,from,onProgress){
+    if(syncRunning)throw new Error("Já existe uma sincronização em andamento.");
+    if(!logged())throw new Error("Conecte o Telegram antes de gerar o relatório.");
+    const at=Date.parse(from);if(!Number.isFinite(at)||at>Date.now())throw new Error("Data inicial inválida ou futura.");
+    const sources=reportSources().filter(s=>keys.includes(s.key));
+    if(!sources.length||sources.length!==new Set(keys).size)throw new Error("Há origens não configuradas. Confira as configurações do relatório.");
+    const owner=String(window.TelegramBridge.getMeId()||"");
+    syncRunning=true;
+    try{
+      const db=readHistory(),index=new Map(db.records.map(r=>[r.key,r])),fresh=new Map();
+      const until=Date.now();
+      const verify=()=>{if(!logged()||String(window.TelegramBridge.getMeId()||"")!==owner)throw new Error("A conta Telegram mudou durante a consulta.");};
+      for(const s of sources){
+        verify();
+        const actual=myGroups.find(g=>g.id===s.group.id);
+        if(!actual)throw new Error("Origem indisponível na conta conectada: "+s.name);
+        if(actual.isForum&&s.topicId==null)throw new Error("Configure um tópico para "+s.name+".");
+        const g={telegramId:actual.id,telegramName:actual.name,name:s.name,topicId:s.topicId,topicName:s.group.topics.find(t=>t.id===s.topicId)?.name||""};
+        onProgress?.("Localizando mensagens: "+s.name);
+        const dateIso=new Date(at).toISOString();
+        // Revalidar a âncora diretamente na conta conectada para cada consulta.
+        delete db.dateAnchors[actual.id+"|"+dateIso];
+        const anchor=await findDateAnchor(actual.id,dateIso,db);
+        let cursor=Math.max(1,Number(anchor.cursor)||1),more=true,read=0;
+        const add=m=>{
+          const stamp=Date.parse(m.date);
+          if(!Number.isFinite(stamp)||stamp<at||stamp>until||m.missing)return;
+          if(s.topicId!=null&&String(m.topicId??"")!==String(s.topicId))return;
+          const rec=insertMessage(db,g,m,recognize(m,owner),directionOf(m,owner),index);
+          rec.reactionCount=Number(m.reactionCount||0);rec.reactions=m.reactions||[];
+          if(rec.kind==="solicitacao")applyReaction(rec,m);
+          fresh.set(rec.key,{...rec});
+        };
+        if(cursor===1){
+          const first=await window.TelegramBridge.reactions(actual.id,[1]);
+          for(const m of first)add(m);
+        }
+        while(more){
+          verify();
+          const page=await window.TelegramBridge.scan(actual.id,cursor,400,s.topicId);
+          for(const m of page.messages)add(m);
+          read+=page.messages.length;
+          onProgress?.("Consultando "+s.name+" — "+read+" mensagens lidas");
+          more=!!page.truncated;
+          if(more&&Number(page.lastId)<=cursor)throw new Error("A paginação não avançou em "+s.name+". Relatório não concluído.");
+          cursor=Math.max(cursor,Number(page.lastId)||0);
+        }
+      }
+      verify();db.lastSync=new Date().toISOString();writeHistory(db);
+      return {sources,records:[...fresh.values()],until:new Date(until).toISOString()};
+    }finally{syncRunning=false;}
+  }
+
   window.TelegramConnector={
     connected:logged,
     getUserId:()=>logged()?String(window.TelegramBridge.getMeId()||""):"",
-    exportMonitorConfig,applyCloudMonitorConfig,
+    exportMonitorConfig,applyCloudMonitorConfig,reportSources,setReportSources,fetchReportPeriod,
     groups,
     topics,
     reloadGroups,

@@ -1,0 +1,23 @@
+
+/* Main rail follows the administrative module: compact, hover/tap expansion. */
+:root{--central-rail:64px;--central-open:244px}
+body .app-shell{max-width:none;padding-left:calc(var(--central-rail) + 18px)}
+body .central-nav{position:fixed!important;inset:0 auto 0 0;z-index:70;width:var(--central-rail);max-width:none!important;margin:0!important;padding:9px 7px!important;background:var(--white);border-right:1px solid var(--line);display:flex!important;flex-direction:column;align-items:stretch;gap:5px;overflow:hidden;transition:width .18s ease,box-shadow .18s ease}
+body .central-nav.open{width:var(--central-open);box-shadow:16px 0 40px #0008}
+@media(hover:hover) and (pointer:fine){body .central-nav:hover,body .central-nav:focus-within{width:var(--central-open);box-shadow:16px 0 40px #0008}}
+body .central-nav button,body .central-nav a{min-width:0;min-height:44px;flex:none;width:100%;padding:8px 7px!important;display:flex;align-items:center;gap:12px;text-align:left;border:1px solid transparent;border-radius:8px;color:var(--muted);background:transparent;text-decoration:none;white-space:nowrap;overflow:hidden;font-size:13px}
+body .central-nav button[hidden],body .central-nav a[hidden],.central-legacy-report[hidden]{display:none!important}
+body .central-nav .nav-icon{flex:0 0 32px;width:32px;font-size:19px;text-align:center}
+body .central-nav button.active,body .central-nav button:hover,body .central-nav a:hover{color:var(--ink);background:var(--accent);border-color:var(--line)}
+.central-nav-spacer{flex:1;min-height:8px}
+.central-panel,.central-report,.central-advanced{border:1px solid var(--line);background:var(--white);border-radius:12px;padding:16px;margin-bottom:14px}
+.central-panel h2,.central-report h3{margin:0 0 8px}.central-panel p,.central-report p{color:var(--muted)}
+#centralQuickLinks{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;margin-top:16px}
+#centralQuickLinks button,#centralQuickLinks a{display:block;text-align:left;text-decoration:none;padding:15px;color:var(--ink);background:var(--accent);border:1px solid var(--line);border-radius:10px}
+.central-setting-row{display:flex;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid var(--line)}
+.central-report-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin:12px 0}
+.central-report-fields label{display:grid;gap:5px;color:var(--muted)}.central-report-fields select,.central-report-fields input{width:100%;min-width:0;padding:10px;background:var(--paper);color:var(--ink);border:1px solid var(--line);border-radius:7px}
+.central-report-actions{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}.central-report pre{white-space:pre-wrap;overflow-wrap:anywhere;padding:12px;border:1px solid var(--line);background:var(--paper);border-radius:8px}.central-report details{margin:10px 0}.central-report summary,.central-advanced summary{cursor:pointer;color:var(--ink);font-weight:600}.central-report fieldset{border:1px solid var(--line);border-radius:8px;margin:8px 0;padding:8px 12px}.central-report fieldset label{display:flex;align-items:center;gap:8px;padding:5px 0}.central-report [role=status]{overflow-wrap:anywhere}.central-report .error,#centralSettingsStatus.error{color:var(--increase)}#monitorPage .nr-tabs{display:none!important}
+@media(max-width:760px){:root{--central-rail:50px;--central-open:215px}body .app-shell{padding-left:calc(var(--central-rail) + 7px)}body .central-nav{padding:7px 3px!important}body .central-nav .nav-icon{flex-basis:30px}.central-panel,.central-report,.central-advanced{padding:10px}.central-report-fields{grid-template-columns:1fr}}
+
+.central-request-tabs{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 12px}.central-account-separator{border-top:1px solid var(--line);margin:3px 0}.central-nav{overflow-y:auto!important;overflow-x:hidden!important;scrollbar-width:none}.central-nav::-webkit-scrollbar{display:none}.central-nav button span:last-child,.central-nav a span:last-child{white-space:nowrap;overflow-wrap:normal}.central-nav button:focus-visible,.central-nav a:focus-visible{outline:2px solid #93c5fd;outline-offset:-2px}

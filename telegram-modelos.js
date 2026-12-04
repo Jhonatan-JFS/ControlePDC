@@ -8,7 +8,8 @@
   {name:"Preços e Custos",ids:["preco","verificarPreco","custo"]},
   {name:"Grades e Unidades",ids:["desmembrar"]},
   {name:"Promoções e Validades",ids:["promoEntrar","promoSair","validadeAdd","validadeRemove"]},
-  {name:"Dados do Produto",ids:["nome"]}
+  {name:"Dados do Produto",ids:["nome"]},
+  {name:"Solicitações de materiais",ids:["matBobinas","matTintas","matPapeis","matAvulso"]}
  ];
  const catalog={
   cadastro:{name:"Cadastro de Produto",multi:true,cat:"new"},
@@ -24,14 +25,63 @@
   promoSair:{name:"Retirada de Promoção",multi:true,cat:"promo"},
   validadeAdd:{name:"Adição de Validade",multi:true,cat:"promo"},
   validadeRemove:{name:"Remoção de Validade",multi:true,cat:"promo"},
-  nome:{name:"Alteração de Nomenclatura",cat:"other"}
+  nome:{name:"Alteração de Nomenclatura",cat:"other"},
+  matBobinas:{name:"Bobinas e Ribbons",multi:true,cat:"other"},matTintas:{name:"Tintas",multi:true,cat:"other"},matPapeis:{name:"Papéis",multi:true,cat:"other"},matAvulso:{name:"Compras avulsas",multi:true,cat:"other"}
  };
  const models=categories.flatMap(cat=>cat.ids.map(id=>({id,name:catalog[id].name,category:cat.name,multi:!!catalog[id].multi,pdcCategory:catalog[id].cat})));
  const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
  const val=s=>String(s??"").trim();
+ const materialIds=new Set(["matBobinas","matTintas","matPapeis","matAvulso"]);
+ const isMaterial=id=>materialIds.has(id);
  const defaults=id=>({category:catalog[id]?.cat||"other",eanMode:"CI",unit:"Un",rows:[{}],date:"",memo:""});
  const rows=(id,d)=>catalog[id]?.multi?(d.rows||[{}]):[d];
  const code=r=>val(r.ci||r.cb);
+
+ const supplies={
+  matBobinas:{"Gôndolas":["rolo","rolos"],"Etiquetas":["rolo","rolos"],"Térmica comum":["rolo","rolos"],"Máquina de ponto":["rolo","rolos"],"Balança":["rolo","rolos"],"Ribbons":["un.","un."]},
+  matPapeis:{"A4 comum":["resma","resmas"],"Fotográfico":["pacote","pacotes"],"Adesivo":["pacote","pacotes"]},
+  matTintas:{"Preto":["un.","un."],"Ciano":["un.","un."],"Magenta":["un.","un."],"Amarelo":["un.","un."]}
+ };
+ const materialTitles={matBobinas:"SOLICITAÇÃO DE BOBINAS E RIBBONS",matTintas:"SOLICITAÇÃO DE TINTAS",matPapeis:"SOLICITAÇÃO DE PAPÉIS",matAvulso:"SOLICITAÇÃO DE COMPRAS"};
+ const whole=(x,min)=>/^\d+$/.test(val(x))&&Number.isSafeInteger(Number(x))&&Number(x)>=min;
+ function materialRow(id,r){
+   const name=val(r.material),n=Number(r.qty);
+   if(!name||!whole(r.qty,1))return "";
+   const units=supplies[id]?.[name]||["un.","un."];
+   const available=Number(r.available);
+   return "• "+name+" — "+n+" "+units[n===1?0:1]+(id==="matAvulso"?(val(r.note)?"\n  "+val(r.note):""):(whole(r.available,0)?" ("+(available===0?"sem estoque":available===1?"resta 1":"restam "+available)+")":""));
+ }
+ function materialMessage(id,d){
+   const rs=(d.rows||[]).filter(r=>materialRow(id,r));
+   if(id!=="matTintas")return materialTitles[id]+"\n\n"+rs.map(r=>materialRow(id,r)).join(id==="matAvulso"?"\n\n":"\n");
+   const groups=new Map();
+   for(const r of rs){const title=(r.inkType==="Alimentícia"?"Alimentícia":"Convencional")+(val(r.inkModel)?" — "+val(r.inkModel):"");if(!groups.has(title))groups.set(title,[]);groups.get(title).push(materialRow(id,r));}
+   return materialTitles[id]+"\n\n"+[...groups].map(([title,lines])=>title+"\n"+lines.join("\n")).join("\n\n");
+ }
+ function materialValidate(id,d){
+   const rs=d.rows||[];
+   if(!rs.length)return "Adicione ao menos um material.";
+   const keys=new Set();
+   for(const r of rs){
+     if(!val(r.material)||!whole(r.qty,1))return "Informe o material e uma quantidade solicitada inteira maior que zero.";
+     if(id!=="matAvulso"&&(!supplies[id]?.[r.material]||!whole(r.available,0)))return "Selecione o material e informe a quantidade disponível (zero é permitido).";
+     if(id==="matTintas"&&(!["Convencional","Alimentícia"].includes(r.inkType)||(!val(r.inkModel)&&r.inkType==="Convencional")))return "Informe o tipo de tinta e o modelo convencional.";
+     const key=[r.material,r.inkType||"",val(r.inkModel)].join("|");
+     if(id!=="matAvulso"&&keys.has(key))return "Material repetido. Reúna as quantidades em uma única linha.";
+     keys.add(key);
+   }return "";
+ }
+ function materialForm(id,d){
+   const input=(r,i,key,label,number=false)=>'<label class="req-field">'+esc(label)+'<input data-tg-row="'+i+'" data-tg-key="'+key+'" value="'+esc(r[key]??"")+'"'+(number?' type="number" min="'+(key==="available"?0:1)+'" step="1"':'')+' autocomplete="off"></label>';
+   const choice=(r,i,key,label,options)=>'<label class="req-field">'+esc(label)+'<select data-tg-row="'+i+'" data-tg-key="'+key+'"><option value="">Selecione…</option>'+options.map(x=>'<option value="'+esc(x)+'"'+(r[key]===x?' selected':'')+'>'+esc(x)+'</option>').join("")+'</select></label>';
+   return '<div class="req-form-heading"><div><small>SOLICITAÇÕES DE MATERIAIS</small><h3>'+esc(catalog[id].name)+'</h3></div><button type="button" id="tgClearDraft" class="btn btn-ghost btn-small">Limpar</button></div>'+
+   d.rows.map((r,i)=>'<div class="req-product-row"><div class="req-product-head"><b>Item '+(i+1)+'</b>'+(d.rows.length>1?'<button type="button" data-tg-remove-row="'+i+'" class="btn btn-link">Remover</button>':'')+'</div><div class="req-fields">'+
+   (id==="matTintas"?choice(r,i,"inkType","Tipo de tinta",["Convencional","Alimentícia"])+input(r,i,"inkModel","Modelo (obrigatório para convencional)"):"")+
+   (id==="matAvulso"?input(r,i,"material","Material ou equipamento"):choice(r,i,"material",id==="matTintas"?"Cor":"Material",Object.keys(supplies[id])))+
+   (id==="matAvulso"?"":input(r,i,"available","Disponível atualmente",true))+input(r,i,"qty","Quantidade solicitada",true)+(id==="matAvulso"?input(r,i,"note","Observação (opcional)"):"")+'</div></div>').join("")+
+   '<button type="button" id="tgAddRow" class="btn btn-soft btn-small req-add">＋ Adicionar material</button>';
+ }
+
  function formatMoney(s){
   const raw=val(s).replace(/^R\$\s*/,"").replace(/\s/g,"");
   if(!raw)return "";
@@ -68,6 +118,7 @@
   }
  }
  function message(id,d){
+  if(isMaterial(id))return materialMessage(id,d);
   const text=rows(id,d).filter(r=>["cadastro","cadastroNFe"].includes(id)?val(r.name):code(r)).map(r=>rowMessage(id,d,r)).filter(Boolean);
   // Separação aprovada: uma linha em branco entre produtos, sem separar CI e CB.
   switch(id){
@@ -86,6 +137,7 @@
   }
  }
  function validate(id,d){
+  if(isMaterial(id))return materialValidate(id,d);
   if(!catalog[id])return "Modelo desconhecido.";
   if(id==="cadastro"){
     if(!Array.isArray(d.rows)||!d.rows.length||d.rows.some(r=>!val(r.name)))return "Informe o nome de cada produto ou remova as linhas vazias.";
@@ -125,6 +177,7 @@
   return '<label class="req-field">'+esc(label)+'<select data-tg-field="'+esc(key)+'">'+choices.map(([k,name])=>'<option value="'+esc(k)+'"'+(d[key]===k?" selected":"")+'>'+esc(name)+'</option>').join("")+'</select></label>';
  }
  function form(id,d){
+  if(isMaterial(id))return materialForm(id,d);
   const meta=catalog[id];if(!meta)return '<p class="req-warning">Modelo indisponível.</p>';
   let extras=select(d,"category","Categoria no Controle PDC",[["increase","Aumento"],["decrease","Redução"],["new","Novo"],["promo","Promoção"],["other","Outros"]]);
   if(id==="grade")extras+=field(d,"rootCI","CI principal")+field(d,"rootName","Nome da grade");
@@ -179,5 +232,5 @@
     status:"awaiting",reviewedAt:"",reason:"",pdcItemId:null,origin:"telegram-solicitacoes"
   }));
  }
- window.TelegramTemplates={models,categories,defaults,form,message,validate,rowMessage,formatMoney,dateValue,requestEntries};
+ window.TelegramTemplates={models,categories,defaults,form,message,validate,rowMessage,formatMoney,dateValue,requestEntries,isMaterial};
 })();
