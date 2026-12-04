@@ -1,3 +1,10 @@
+## Consolidação operacional (04/12/2026)
+
+- Menu lateral principal compacto, com Visão geral e Configurações; Controle PDC oculto por padrão, dados preservados. Supervisão acessível separadamente quando o PDC estiver oculto. ERP Administrativo permanece em sua página própria, acessível no menu.
+- Relatórios: configure origens por categoria uma vez; a consulta busca o período solicitado diretamente no Telegram e só disponibiliza o TXT após conclusão. Histórico avançado preservado. Relatórios de preços e validades permanecem separados.
+- Solicitações de materiais: quatro modelos independentes no Mapa de Vínculos, sem registro automático em cargas. Bobinas e Ribbons, Tintas, Papéis e Compras avulsas. Quantidade disponível para reposição; compras avulsas sem estoque obrigatório.
+- Validar com contas reais de teste antes de produção: sincronização, grupos/tópicos, dispositivos móveis e envio.
+
 ## Datas de validade nas solicitações (19/11/2026)
 
 - Nos formulários de **Solicitações** e **Telegram**, os campos de validade utilizam **DD/MM/AAAA** e recebem máscara ao digitar (ex.: `27102026` → `27/10/2026`).

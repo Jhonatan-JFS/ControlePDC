@@ -154,7 +154,7 @@
       '<div class="tg-preview-panel"><div class="tg-preview-head"><strong>Prévia da mensagem</strong><span>Separação entre produtos preservada</span></div><pre id="tgPreview"></pre></div>'+
       '<div class="tg-editor-actions"><button type="button" class="btn btn-soft" id="tgSaveDraft">Salvar rascunho</button><button type="button" class="btn btn-ghost" id="tgCopyMessage">Copiar mensagem</button><button type="button" class="btn btn-soft" id="tgRegisterPDC">Registrar na supervisão</button><button type="button" class="btn btn-soft" id="tgCopyRegister">Copiar e registrar</button><button type="button" class="btn btn-primary" id="tgSendMessage">Enviar pelo Telegram</button></div>'+
       '<p id="tgNotice" class="tg-notice" role="status" aria-live="polite"></p></section></div>';
-    renderModelChoices();updatePreview();const send=$("tgSendMessage");if(send){send.disabled=sendInProgress||!window.TelegramConnector?.connected?.();send.title=send.disabled?"Conecte o Telegram para enviar diretamente.":"Envia e registra na supervisão.";}
+    renderModelChoices();updatePreview();if(templates.isMaterial(modelId)){ $("tgRegisterPDC")?.remove();$("tgCopyRegister")?.remove();const hint=pane.querySelector(".tg-preview-head span");if(hint)hint.textContent="Mensagem independente de reposição / compra";const description=pane.querySelector(".tg-workspace-head p");if(description)description.textContent="Monte a lista, copie ou envie diretamente para o destino deste modelo.";}const send=$("tgSendMessage");if(send){send.disabled=sendInProgress||!window.TelegramConnector?.connected?.();send.title=send.disabled?"Conecte o Telegram para enviar diretamente.":"Envia e registra na supervisão.";}
   }
   function routingSummary(){
     const rows=state.groups.map(g=>{
@@ -359,7 +359,7 @@
     const d=draft();
     if(el.dataset.tgRow!==undefined){
       const i=Number(el.dataset.tgRow),key=el.dataset.tgKey;
-      if(!Number.isInteger(i)||i<0||i>=d.rows.length||!["ci","cb","name","newCB","date","qty","sale"].includes(key))return;
+      if(!Number.isInteger(i)||i<0||i>=d.rows.length||!["ci","cb","name","newCB","date","qty","sale","material","available","inkType","inkModel","note"].includes(key))return;
       d.rows[i][key]=el.value;
     }else if(el.dataset.tgField!==undefined){
       const key=el.dataset.tgField;
@@ -466,7 +466,8 @@
       if(!txt.trim())return notice("Preencha o texto da solicitação.",true);
       const names=targets.map(g=>(g.telegramName||g.name)+(g.topicName?" / "+g.topicName:""));
       if(!confirm("Enviar esta solicitação para "+targets.length+" destino(s)?\n\n"+names.map(n=>"• "+n).join("\n")+"\n\n"+txt))return;
-      const prepared=prepareRegistration(modelId,draft());
+      const material=templates.isMaterial(modelId);
+      const prepared=material?null:prepareRegistration(modelId,draft());
       const button=$("tgSendMessage");
       sendInProgress=true;
       if(button){button.disabled=true;button.textContent="Enviando…";}
@@ -479,12 +480,12 @@
             sent.push(name+" (ID "+result.id+")");
           }catch(err){failures.push(name+": "+String(err.message||err));}
         }
-        const registration=sent.length?registerPrepared(prepared):null;
-        const pdcNote=registration?" "+registration.message:" Nenhum registro automático realizado.";
+        const registration=sent.length&&!material?registerPrepared(prepared):null;
+        const pdcNote=material?"":registration?" "+registration.message:" Nenhum registro automático realizado.";
         if(failures.length){
           notice(sent.length+" destino(s) enviados; "+failures.length+" falharam. Confira os grupos antes de reenviar para não duplicar mensagens. "+failures.join(" | ")+pdcNote,true);
         }else{
-          notice("Mensagem enviada para "+sent.length+" destino(s): "+sent.join(" | ")+". Sincronize o monitor para acompanhar as reações."+pdcNote,!!registration&&!registration.ok);
+          notice("Mensagem enviada para "+sent.length+" destino(s): "+sent.join(" | ")+"."+pdcNote,!!registration&&!registration.ok);
         }
       }finally{
         sendInProgress=false;

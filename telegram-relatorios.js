@@ -256,7 +256,7 @@
   function generate(all,opts){
     const records=getRecords(all,opts),group=opts.group;
     const topic=group.isForum?availableReportTopics(group).find(t=>t.id===String(opts.topicId)):null;
-    const latest=consolidate(records);
+    const latest=consolidate(records).filter(item=>!opts.movementFilter||(opts.movementFilter==='up'?/^(AUMENTOU|AUMENTO|SUBIU|REAJUSTOU)/i:/^(ABAIXOU|BAIXOU|DIMINUIU|REDUZIU|CAIU)/i).test(item.movement));
     enrichNames(latest,all,group);
     const customMaterial=String(opts.material||"").trim().slice(0,65);
     const materialGroups=new Map();

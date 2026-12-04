@@ -20,21 +20,23 @@
   <link rel="stylesheet" href="./monitor-direto.css?v=1">
   <script defer src="./solicitacao-datas.js?v=1"></script>
   <script defer src="./app.js?v=2.0.6"></script>
-  <script defer src="./solicitacoes.js?v=2.0.8"></script>
+  <script defer src="./solicitacoes.js?v=2.1.0"></script>
   <script defer src="./impressoes.js?v=15"></script>
   <script defer src="./impressoes-editor.js?v=9"></script>
   <script defer src="./impressoes-precos-balanca.js?v=8"></script>
   <script defer src="./telegram-client.bundle.js?v=2"></script>
   <script defer src="./telegram-precos.js?v=4"></script>
-  <script defer src="./telegram-connector.js?v=18"></script>
-  <script defer src="./telegram-relatorios.js?v=9"></script>
-  <script defer src="./telegram-modelos.js?v=5"></script>
+  <script defer src="./telegram-connector.js?v=19"></script>
+  <script defer src="./telegram-relatorios.js?v=10"></script>
+  <script defer src="./telegram-modelos.js?v=6"></script>
   <script defer src="./telegram-mapa.js?v=2"></script>
-  <script defer src="./telegram-grupos.js?v=15"></script>
+  <script defer src="./telegram-grupos.js?v=16"></script>
   <script defer src="./monitor-rede.js?v=1"></script>
   <script defer src="./monitor-rede-live.js?v=4"></script>
   <script defer src="./monitor-direto.js?v=1"></script>
-  <script type="module" src="./cloud.js?v=2.1.1"></script>
+  <link rel="stylesheet" href="./consolidacao.css?v=1">
+  <script defer src="./consolidacao.js?v=1"></script>
+  <script type="module" src="./cloud.js?v=2.2.0"></script>
 </head>
 <body>
   <div class="app-shell">
@@ -43,11 +45,12 @@
         <div class="brand-mark" aria-hidden="true">P<span>·</span></div>
         <div><h1>Controle PDC</h1><p>Central de operações e solicitações</p></div>
       </div>
-      <nav class="pdc-nav" aria-label="Páginas do sistema">
+      <nav class="pdc-nav central-nav" id="centralNav" aria-label="Menu principal"><button type="button" id="centralMenuToggle" title="Expandir menu" aria-label="Expandir menu" aria-expanded="false"><span class="nav-icon" aria-hidden="true">☰</span><span>Central operacional</span></button><button type="button" data-page="overview"><span class="nav-icon" aria-hidden="true">⌂</span><span>Visão geral</span></button>
         <button type="button" data-page="pdc" class="active" aria-current="page"><span class="nav-icon" aria-hidden="true">▦</span><span>Controle PDC</span></button>
-        <button type="button" data-page="telegram"><span class="nav-icon" aria-hidden="true">↗</span><span>Solicitações / Telegram</span></button>
+        <button type="button" data-page="telegram"><span class="nav-icon" aria-hidden="true">↗</span><span>Solicitações / Telegram</span></button><button type="button" data-page="supervision" hidden><span class="nav-icon" aria-hidden="true">✓</span><span>Supervisão / histórico</span></button>
         <button type="button" data-page="monitor"><span class="nav-icon" aria-hidden="true">◉</span><span>Monitoramento</span></button>
         <button type="button" data-page="printing"><span class="nav-icon" aria-hidden="true">▤</span><span>Impressões</span></button>
+        <a href="./administrativo/" data-module="admin" class="central-link"><span class="nav-icon" aria-hidden="true">▣</span><span>ERP Administrativo</span></a><button type="button" data-page="network"><span class="nav-icon" aria-hidden="true">⌁</span><span>Monitoramento de rede</span></button><div class="central-nav-spacer"></div><button type="button" data-page="settings"><span class="nav-icon" aria-hidden="true">⚙</span><span>Configurações</span></button>
       </nav>
       <div class="header-actions">
         <span class="mode-pill" id="modePill"><span class="online-dot"></span> Aguardando login</span>
@@ -64,7 +67,7 @@
       <button class="btn btn-soft btn-small" id="retryPendingButton" type="button" hidden>↻ Tentar sincronizar pendências</button>
     </section>
 
-    <main id="mainWorkspace">
+    <main id="mainWorkspace"><section id="overviewPage" hidden class="central-panel"><h2>Central operacional</h2><p>Acesso rápido aos módulos ativos.</p><div id="centralQuickLinks"></div></section><section id="settingsPage" hidden class="central-panel"><h2>Configurações gerais</h2><p>Ocultar um módulo não apaga registros nem altera vínculos.</p><div id="centralModuleSettings"></div><p id="centralSettingsStatus" role="status"></p></section><section id="supervisionPage" hidden class="central-panel"><h2>Supervisão e histórico de solicitações</h2><div id="centralSupervision"></div></section>
       <section id="pdcPage">
       <div class="pdc-page-intro" aria-label="Etapas do Controle PDC">
         <div>
@@ -262,10 +265,10 @@
         <div id="monitorTelegramPanel" role="tabpanel" aria-labelledby="monitorTelegramTab">
           <div class="tg-page-head">
           <div><span class="page-eyebrow">04 / CONFERÊNCIA E RELATÓRIOS</span><h2>Monitoramento</h2><p>Consulte avisos recebidos de alterações de preços, cadastros e validades, separados por grupo e tópico.</p></div>
-          <div class="tg-monitor-header-actions"><span class="tg-warning-label">Sincronização sob demanda</span><button type="button" id="tgReportOpen" class="btn btn-primary tg-report-launcher" aria-expanded="false" aria-controls="tgReportContainer">▤ Relatório TXT</button></div>
+          <div class="tg-monitor-header-actions"><span class="tg-warning-label">Sincronização sob demanda</span><button type="button" id="tgReportOpen" hidden class="btn btn-primary tg-report-launcher central-legacy-report" aria-expanded="false" aria-controls="tgReportContainer">▤ Relatório TXT</button></div>
         </div>
         <section class="tg-workspace tg-monitor-workspace" aria-label="Painel de monitoramento">
-          <div id="tgMonitorMount"></div>
+          <div id="centralReportMount"></div><details class="central-advanced"><summary>Histórico, visualização de avisos e configurações avançadas</summary><div id="tgMonitorMount"></div></details>
         </section>
         </div>
         <div id="monitorRedePanel" class="nr-panel" role="tabpanel" aria-labelledby="monitorRedeTab" hidden>
