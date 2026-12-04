@@ -1,15 +1,36 @@
 
-/* Main rail follows the administrative module: compact, hover/tap expansion. */
-:root{--central-rail:64px;--central-open:244px}
-body .app-shell{max-width:none;padding-left:calc(var(--central-rail) + 18px)}
-body .central-nav{position:fixed!important;inset:0 auto 0 0;z-index:70;width:var(--central-rail);max-width:none!important;margin:0!important;padding:9px 7px!important;background:var(--white);border-right:1px solid var(--line);display:flex!important;flex-direction:column;align-items:stretch;gap:5px;overflow:hidden;transition:width .18s ease,box-shadow .18s ease}
-body .central-nav.open{width:var(--central-open);box-shadow:16px 0 40px #0008}
-@media(hover:hover) and (pointer:fine){body .central-nav:hover,body .central-nav:focus-within{width:var(--central-open);box-shadow:16px 0 40px #0008}}
-body .central-nav button,body .central-nav a{min-width:0;min-height:44px;flex:none;width:100%;padding:8px 7px!important;display:flex;align-items:center;gap:12px;text-align:left;border:1px solid transparent;border-radius:8px;color:var(--muted);background:transparent;text-decoration:none;white-space:nowrap;overflow:hidden;font-size:13px}
-body .central-nav button[hidden],body .central-nav a[hidden],.central-legacy-report[hidden]{display:none!important}
-body .central-nav .nav-icon{flex:0 0 32px;width:32px;font-size:19px;text-align:center}
-body .central-nav button.active,body .central-nav button:hover,body .central-nav a:hover{color:var(--ink);background:var(--accent);border-color:var(--line)}
-.central-nav-spacer{flex:1;min-height:8px}
+/* Isolated rail: no legacy pdc-nav or topbar selectors apply. */
+:root{--central-rail:64px;--central-open:270px}
+body .app-shell{box-sizing:border-box;width:100%;max-width:1600px;margin:0 auto;padding:16px 20px 32px calc(var(--central-rail) + 20px)}
+#centralNav{position:fixed;inset:0 auto 0 0;z-index:1000;box-sizing:border-box;width:var(--central-rail);height:100vh;height:100dvh;padding:8px;display:flex;flex-direction:column;gap:4px;border:0;border-right:1px solid var(--line);border-radius:0;background:#121820;overflow:hidden;transition:width .18s ease,box-shadow .18s ease}
+#centralNav.open{width:min(var(--central-open),calc(100vw - 32px));box-shadow:16px 0 40px #0008}
+#centralNav .central-nav-scroll{flex:1 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden;scrollbar-width:none}
+#centralNav .central-nav-scroll::-webkit-scrollbar{display:none}
+#centralNav .central-nav-foot{flex:none}
+#centralNav button,#centralNav a{box-sizing:border-box;appearance:none;width:100%;min-width:0;height:46px;min-height:46px;flex:none;display:grid;grid-template-columns:22px minmax(0,1fr);align-items:center;justify-content:start;column-gap:14px;padding:0 12px;margin:2px 0;border:1px solid transparent;border-radius:8px;background:transparent;color:#a3b3c5;text-decoration:none;font:600 13px/1.2 system-ui,sans-serif;text-align:left;white-space:nowrap;overflow:hidden;box-shadow:none}
+#centralNav button[hidden],#centralNav a[hidden],#centralScrim[hidden]{display:none!important}
+#centralNav .central-icon{display:block;flex:none;width:22px;height:22px;min-width:22px;color:inherit}
+#centralNav .central-label{display:block;min-width:0;opacity:0;visibility:hidden;pointer-events:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;transition:opacity .1s ease}
+#centralNav.open .central-label{opacity:1;visibility:visible}
+@media(hover:hover) and (pointer:fine){
+ #centralNav:hover{width:min(var(--central-open),calc(100vw - 32px));box-shadow:16px 0 40px #0008}
+ #centralNav:hover .central-label{opacity:1;visibility:visible}
+}
+#centralNav button.active,#centralNav button[aria-current="page"]{color:#8acbff;background:#1b3049;border-color:#2c4b69}
+#centralNav button:hover,#centralNav a:hover{color:#eaf4ff;background:#1c2a39}
+#centralNav button:focus-visible,#centralNav a:focus-visible{outline:2px solid #93c5fd;outline-offset:-2px}
+.central-nav-rule{height:1px;background:var(--line);margin:4px 0;flex:none}
+.central-scrim{position:fixed;inset:0;z-index:999;background:#0008;border:0;padding:0;width:100%;height:100%;touch-action:manipulation}
+body .app-shell .topbar{display:flex!important;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;padding:12px 14px;border-radius:12px;margin-bottom:14px}
+body .app-shell .topbar .brand{flex:1 1 200px;min-width:0;gap:10px}
+body .app-shell .topbar .brand-mark{display:grid;place-items:center;width:40px;height:40px;border-radius:10px;position:relative;font-size:22px}
+body .app-shell .topbar .brand-mark span{position:absolute;bottom:2px;right:4px;font-size:12px}
+body .app-shell .topbar .brand h1{font-size:17px;margin:0}
+body .app-shell .topbar .brand p{font-size:11px;margin:3px 0 0;overflow-wrap:anywhere}
+body .app-shell .topbar .header-actions{margin:0;flex:0 1 auto;min-width:0;gap:6px;justify-content:flex-start}
+body .app-shell .topbar .header-actions .btn{flex:none;min-height:32px;padding:6px 9px;font-size:11px;white-space:nowrap}
+body .app-shell .topbar .header-actions .btn span{display:inline}
+body .app-shell .topbar .header-actions .mode-pill{width:auto;min-height:30px;font-size:11px}
 .central-panel,.central-report,.central-advanced{border:1px solid var(--line);background:var(--white);border-radius:12px;padding:16px;margin-bottom:14px}
 .central-panel h2,.central-report h3{margin:0 0 8px}.central-panel p,.central-report p{color:var(--muted)}
 #centralQuickLinks{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;margin-top:16px}
@@ -18,6 +39,33 @@ body .central-nav button.active,body .central-nav button:hover,body .central-nav
 .central-report-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin:12px 0}
 .central-report-fields label{display:grid;gap:5px;color:var(--muted)}.central-report-fields select,.central-report-fields input{width:100%;min-width:0;padding:10px;background:var(--paper);color:var(--ink);border:1px solid var(--line);border-radius:7px}
 .central-report-actions{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}.central-report pre{white-space:pre-wrap;overflow-wrap:anywhere;padding:12px;border:1px solid var(--line);background:var(--paper);border-radius:8px}.central-report details{margin:10px 0}.central-report summary,.central-advanced summary{cursor:pointer;color:var(--ink);font-weight:600}.central-report fieldset{border:1px solid var(--line);border-radius:8px;margin:8px 0;padding:8px 12px}.central-report fieldset label{display:flex;align-items:center;gap:8px;padding:5px 0}.central-report [role=status]{overflow-wrap:anywhere}.central-report .error,#centralSettingsStatus.error{color:var(--increase)}#monitorPage .nr-tabs{display:none!important}
-@media(max-width:760px){:root{--central-rail:50px;--central-open:215px}body .app-shell{padding-left:calc(var(--central-rail) + 7px)}body .central-nav{padding:7px 3px!important}body .central-nav .nav-icon{flex-basis:30px}.central-panel,.central-report,.central-advanced{padding:10px}.central-report-fields{grid-template-columns:1fr}}
 
-.central-request-tabs{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 12px}.central-account-separator{border-top:1px solid var(--line);margin:3px 0}.central-nav{overflow-y:auto!important;overflow-x:hidden!important;scrollbar-width:none}.central-nav::-webkit-scrollbar{display:none}.central-nav button span:last-child,.central-nav a span:last-child{white-space:nowrap;overflow-wrap:normal}.central-nav button:focus-visible,.central-nav a:focus-visible{outline:2px solid #93c5fd;outline-offset:-2px}
+/* Overview uses the same understated cards as the administrative area. */
+#overviewPage{padding:18px;background:transparent;border:0}
+#overviewPage h2{font-size:clamp(20px,3vw,27px);line-height:1.25;letter-spacing:-.025em}
+#overviewPage>p{font-size:13px;margin:5px 0 0}
+#centralQuickLinks{grid-template-columns:repeat(auto-fit,minmax(min(205px,100%),1fr));gap:10px;margin-top:18px}
+#centralQuickLinks button,#centralQuickLinks a{display:flex;flex-direction:column;gap:6px;justify-content:center;min-height:86px;min-width:0;padding:13px 14px;background:#121820;border:1px solid #303d4e;border-radius:10px;color:#edf4fb;font:600 13px/1.35 system-ui,sans-serif;white-space:normal;overflow-wrap:anywhere;text-align:left;box-shadow:none}
+#centralQuickLinks button:hover,#centralQuickLinks a:hover{background:#1b3049;border-color:#426286}
+#centralQuickLinks .central-icon{color:#8acbff;width:20px;height:20px}
+.central-request-tabs{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 12px}
+@media(max-width:760px){
+ :root{--central-rail:54px;--central-open:254px}
+ body .app-shell{padding:10px 8px 24px calc(var(--central-rail) + 8px)}
+ #centralNav{padding:6px 4px}
+ #centralNav button,#centralNav a{padding:0 10px;min-height:44px;height:44px;column-gap:13px}
+ body .app-shell .topbar{padding:10px;gap:9px}
+ body .app-shell .topbar .brand{flex-basis:100%}
+ body .app-shell .topbar .brand h1{font-size:16px}
+ body .app-shell .topbar .brand p{font-size:10px}
+ body .app-shell .topbar .header-actions{flex:1 1 100%;justify-content:flex-start}
+ body .app-shell .topbar .header-actions .mode-pill{width:auto;min-height:28px}
+ body .app-shell .topbar .header-actions .btn{min-height:30px;font-size:10px;padding:5px 7px}
+ .central-panel,.central-report,.central-advanced{padding:10px}
+ .central-report-fields{grid-template-columns:1fr}
+ #overviewPage{padding:10px 2px}
+ #centralQuickLinks{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:12px}
+ #centralQuickLinks button,#centralQuickLinks a{min-height:82px;padding:10px;font-size:12px}
+}
+@media(max-width:340px){#centralQuickLinks{grid-template-columns:1fr}}
+@media(prefers-reduced-motion:reduce){#centralNav,#centralNav .central-label{transition:none}}

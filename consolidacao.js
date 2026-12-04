@@ -11,15 +11,19 @@ const supervision=document.querySelector(".supervision-archive"),history=documen
 const savedPositions=[supervision,history].map(el=>{if(!el)return null;const marker=document.createComment("central-original-position");el.before(marker);return {el,marker};});
 const button=key=>nav.querySelector('[data-page="'+key+'"]');
 function go(key){button(key)?.click();}
-function expand(on){nav.classList.toggle("open",on);$("centralMenuToggle").setAttribute("aria-expanded",String(on));}
+const scrim=$("centralScrim"),hover=window.matchMedia("(hover:hover) and (pointer:fine)");
+function expand(on){nav.classList.toggle("open",on);$("centralMenuToggle").setAttribute("aria-expanded",String(on));$("centralMenuToggle").setAttribute("aria-label",on?"Recolher menu":"Expandir menu");scrim.hidden=!on||hover.matches;}
+scrim.addEventListener("click",()=>{expand(false);$("centralMenuToggle").focus();});
 $("centralMenuToggle").addEventListener("click",()=>expand(!nav.classList.contains("open")));
 document.addEventListener("click",e=>{if(!nav.contains(e.target))expand(false);});
-document.addEventListener("keydown",e=>{if(e.key==="Escape")expand(false);});
+document.addEventListener("keydown",e=>{if(e.key==="Escape"){expand(false);if(nav.contains(document.activeElement))$("centralMenuToggle").focus();}});
+nav.addEventListener("focusin",e=>{if(e.target!==$("centralMenuToggle")&&e.target.matches(":focus-visible"))expand(true);});
+nav.addEventListener("focusout",e=>{if(e.relatedTarget&&!nav.contains(e.relatedTarget))expand(false);});
 function update(){
   for(const [key] of modules){const el=key==="admin"?nav.querySelector('[data-module="admin"]'):button(key);if(el)el.hidden=!values[key];}
   button("supervision").hidden=values.pdc||!values.telegram;
   for(const item of savedPositions){if(!item)continue;if(values.pdc)item.marker.after(item.el);else $("centralSupervision").append(item.el);}
-  $("centralQuickLinks").innerHTML=modules.filter(([key])=>values[key]).map(([key,name])=>key==="admin"?'<a href="./administrativo/">'+esc(name)+'</a>':'<button type="button" data-central-go="'+key+'">'+esc(name)+'</button>').join("");
+  $("centralQuickLinks").innerHTML=modules.filter(([key])=>values[key]).map(([key,name])=>{const icon=(key==="admin"?nav.querySelector('[data-module="admin"]'):button(key))?.querySelector("svg")?.outerHTML||"";return key==="admin"?'<a href="./administrativo/">'+icon+'<span>'+esc(name)+'</span></a>':'<button type="button" data-central-go="'+key+'">'+icon+'<span>'+esc(name)+'</span></button>';}).join("");
   $("centralModuleSettings").innerHTML=modules.map(([key,name])=>'<label class="central-setting-row"><input type="checkbox" data-central-module="'+key+'"'+(values[key]?' checked':'')+(!settingsLoaded?' disabled':'')+'> '+esc(name)+'</label>').join("");
   if((Object.hasOwn(values,current)&&!values[current])||(current==="supervision"&&(values.pdc||!values.telegram)))go("overview");
 }
