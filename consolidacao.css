@@ -69,3 +69,80 @@ body .app-shell .topbar .header-actions .mode-pill{width:auto;min-height:30px;fo
 }
 @media(max-width:340px){#centralQuickLinks{grid-template-columns:1fr}}
 @media(prefers-reduced-motion:reduce){#centralNav,#centralNav .central-label{transition:none}}
+
+/* Shared supervision and request history: same appearance whether inside PDC
+   or in the standalone supervision module. No dependency on the page parent. */
+:is(#supervisionPage,#pdcPage) :is(.supervision-archive,.req-history-section){
+ background:#121820;color:#edf4fb;border:1px solid #303d4e;border-radius:11px;box-shadow:none;overflow:hidden;min-width:0;margin:12px 0 0;padding:0;
+}
+#supervisionPage{background:transparent;border:0;padding:8px 0}
+#supervisionPage>h2{font-size:clamp(18px,2.4vw,24px);line-height:1.3;letter-spacing:-.025em;margin:0 0 16px}
+:is(#supervisionPage,#pdcPage) .supervision-archive .archive-heading{display:flex;align-items:center;gap:8px;background:#18212b;border-bottom:1px solid #303d4e;min-height:54px;padding-right:10px}
+:is(#supervisionPage,#pdcPage) .supervision-toggle{background:transparent;border:0;color:#edf4fb;min-width:0;flex:1;padding:12px 14px;text-align:left}
+:is(#supervisionPage,#pdcPage) .supervision-toggle:hover{background:#1f2d3c}
+:is(#supervisionPage,#pdcPage) .supervision-toggle .archive-title{display:flex;align-items:center;flex-wrap:wrap;gap:7px;min-width:0}
+:is(#supervisionPage,#pdcPage) .supervision-toggle strong{font:650 14px/1.35 system-ui,sans-serif;color:#edf4fb}
+:is(#supervisionPage,#pdcPage) .supervision-toggle small{font-size:11px;color:#a3b3c5}
+:is(#supervisionPage,#pdcPage) .supervision-toggle .count{background:#22364b;color:#b9ddff;border:1px solid #36516b;border-radius:6px;padding:2px 6px}
+:is(#supervisionPage,#pdcPage) .supervision-content{background:#121820;color:#edf4fb;border:0;padding:12px;min-width:0}
+:is(#supervisionPage,#pdcPage) .sup-toolbar{display:grid;grid-template-columns:minmax(170px,2fr) repeat(3,minmax(120px,1fr));gap:8px;border-bottom:1px solid #303d4e;padding:0 0 12px}
+:is(#supervisionPage,#pdcPage) .sup-toolbar :is(input,select){background:#0d1520;color:#e3edf8;border:1px solid #3b4c60;border-radius:7px;font:500 12px/1.4 system-ui,sans-serif;width:100%;max-width:none;min-width:0;min-height:38px;padding:8px}
+:is(#supervisionPage,#pdcPage) .sup-toolbar input::placeholder{color:#91a4b9}
+:is(#supervisionPage,#pdcPage) .sup-actions{gap:10px;margin:12px 0}
+:is(#supervisionPage,#pdcPage) .sup-actions :is(label,small){font:500 12px/1.4 system-ui,sans-serif;color:#b3c4d6}
+:is(#supervisionPage,#pdcPage) .sup-actions label{display:flex;align-items:center;gap:6px}
+:is(#supervisionPage,#pdcPage) .sup-list{max-height:56vh;overflow-y:auto;min-width:0;scrollbar-width:thin;scrollbar-color:#40556b #121820}
+:is(#supervisionPage,#pdcPage) .supervision-archive .sup-item{background:#18212b;border:1px solid #303d4e;border-radius:8px;margin:0 0 6px;color:#edf4fb}
+:is(#supervisionPage,#pdcPage) .sup-main{padding:10px 11px;gap:9px;min-width:0}
+:is(#supervisionPage,#pdcPage) .sup-item-text{min-width:0;flex:1 1 150px}
+:is(#supervisionPage,#pdcPage) .sup-item-text strong{font:650 12px/1.5 system-ui,sans-serif;color:#edf4fb;overflow-wrap:anywhere}
+:is(#supervisionPage,#pdcPage) .sup-item-text strong span{color:#d2deeb;font-weight:500}
+:is(#supervisionPage,#pdcPage) .sup-item-text small{color:#9bafc3;font-size:11px;line-height:1.4;overflow-wrap:anywhere}
+:is(#supervisionPage,#pdcPage) .sup-main :is(.req-ok,.req-alert,.req-wait){font:600 11px/1.3 system-ui,sans-serif;padding:4px 6px;border-radius:5px;white-space:normal}
+:is(#supervisionPage,#pdcPage) .sup-main .req-ok{background:#153b32;color:#79e6bd!important}
+:is(#supervisionPage,#pdcPage) .sup-main .req-alert{background:#3b3022;color:#ffd090!important}
+:is(#supervisionPage,#pdcPage) .sup-main .req-wait{background:#253447;color:#b7d8f0}
+:is(#supervisionPage,#pdcPage) .sup-detail{background:#111b27;border-top:1px solid #303d4e;padding:10px}
+:is(#supervisionPage,#pdcPage) .sup-detail pre{background:#0d1520;color:#e2edf9;border:1px solid #303d4e;border-radius:7px;padding:10px;font:500 12px/1.65 system-ui,sans-serif}
+:is(#supervisionPage,#pdcPage) .sup-detail p{color:#b0c1d2;font-size:12px;margin:8px 0}
+:is(#supervisionPage,#pdcPage) .req-history-toggle{background:#18212b;color:#edf4fb;padding:14px;min-height:52px;font:650 14px/1.4 system-ui,sans-serif}
+:is(#supervisionPage,#pdcPage) .req-history-toggle:hover{background:#1f2d3c}
+:is(#supervisionPage,#pdcPage) .req-history-toggle span{color:#a3b3c5;font-size:11px}
+:is(#supervisionPage,#pdcPage) .req-history-list{background:#121820;border-top:1px solid #303d4e;padding:10px;max-height:56vh;scrollbar-width:thin;scrollbar-color:#40556b #121820}
+:is(#supervisionPage,#pdcPage) .req-history-group{background:#151f2a;border:1px solid #303d4e;border-radius:8px;margin:0 0 7px}
+:is(#supervisionPage,#pdcPage) .req-history-group-toggle{background:#1a2735;color:#e4eef9;padding:11px 12px;font:600 12px/1.4 system-ui,sans-serif}
+:is(#supervisionPage,#pdcPage) .req-history-group-toggle:hover{background:#23364a}
+:is(#supervisionPage,#pdcPage) .req-history-group-toggle small{color:#a3b3c5;font:500 11px/1.4 system-ui,sans-serif}
+:is(#supervisionPage,#pdcPage) .req-history-group-content{background:#111b27;padding:4px 8px 8px}
+:is(#supervisionPage,#pdcPage) .req-history-item{background:#18212b;border:1px solid #303d4e;color:#edf4fb}
+:is(#supervisionPage,#pdcPage) .req-history-item-toggle strong{color:#edf4fb;font:600 12px/1.4 system-ui,sans-serif}
+:is(#supervisionPage,#pdcPage) .req-history-item-toggle small{color:#a3b3c5;font-size:11px}
+:is(#supervisionPage,#pdcPage) :is(.req-history-copy,.req-history-expand-icon){background:#203347;color:#b8daf4;border:1px solid #39516a;min-width:34px;min-height:34px}
+:is(#supervisionPage,#pdcPage) :is(.req-history-copy,.req-history-expand-icon):hover{background:#2b4661}
+:is(#supervisionPage,#pdcPage) .req-history-detail{background:#111b27;border-color:#303d4e;color:#dce9f6}
+:is(#supervisionPage,#pdcPage) .req-history-detail-label{color:#98c9ef;font:650 11px/1.4 system-ui,sans-serif}
+:is(#supervisionPage,#pdcPage) .req-history-detail pre{background:#0d1520;color:#e2edf9;border:1px solid #303d4e;font:500 12px/1.65 system-ui,sans-serif}
+:is(#supervisionPage,#pdcPage) :is(.req-history-detail small,.req-muted){color:#a3b3c5}
+@media(max-width:1050px){
+ :is(#supervisionPage,#pdcPage) .sup-toolbar{grid-template-columns:repeat(2,minmax(0,1fr))}
+ :is(#supervisionPage,#pdcPage) .sup-toolbar input[type=search]{grid-column:1/-1}
+}
+@media(max-width:600px){
+ #supervisionPage>h2{font-size:19px;margin-bottom:12px}
+ :is(#supervisionPage,#pdcPage) .supervision-archive .archive-heading{gap:4px;padding-right:6px}
+ :is(#supervisionPage,#pdcPage) .supervision-toggle{padding:10px 8px}
+ :is(#supervisionPage,#pdcPage) .supervision-toggle strong{font-size:12px}
+ :is(#supervisionPage,#pdcPage) .supervision-toggle small{display:none}
+ :is(#supervisionPage,#pdcPage) .supervision-content{padding:8px}
+ :is(#supervisionPage,#pdcPage) .sup-toolbar{grid-template-columns:minmax(0,1fr)}
+ :is(#supervisionPage,#pdcPage) .sup-toolbar :is(input,select){font-size:13px;min-height:40px}
+ :is(#supervisionPage,#pdcPage) .sup-main{display:grid;grid-template-columns:20px minmax(0,1fr) auto;gap:6px;padding:8px}
+ :is(#supervisionPage,#pdcPage) .sup-item-text{grid-column:2/-1}
+ :is(#supervisionPage,#pdcPage) .sup-main :is(.req-ok,.req-alert,.req-wait){grid-column:2;justify-self:start}
+ :is(#supervisionPage,#pdcPage) .sup-main .btn{grid-column:3;justify-self:end;min-height:34px;margin:0}
+ :is(#supervisionPage,#pdcPage) .sup-action-buttons{display:grid;width:100%;grid-template-columns:1fr 1fr}
+ :is(#supervisionPage,#pdcPage) .sup-action-buttons .btn{white-space:normal;min-height:38px;line-height:1.3}
+ :is(#supervisionPage,#pdcPage) .sup-list{max-height:60vh}
+ :is(#supervisionPage,#pdcPage) .req-history-toggle{padding:12px 10px;font-size:13px}
+ :is(#supervisionPage,#pdcPage) .req-history-list{padding:8px}
+}
