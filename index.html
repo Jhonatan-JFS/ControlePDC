@@ -26,16 +26,16 @@
   <script defer src="./impressoes-precos-balanca.js?v=8"></script>
   <script defer src="./telegram-client.bundle.js?v=2"></script>
   <script defer src="./telegram-precos.js?v=4"></script>
-  <script defer src="./telegram-connector.js?v=19"></script>
+  <script defer src="./telegram-connector.js?v=20"></script>
   <script defer src="./telegram-relatorios.js?v=10"></script>
   <script defer src="./telegram-modelos.js?v=6"></script>
   <script defer src="./telegram-mapa.js?v=2"></script>
-  <script defer src="./telegram-grupos.js?v=16"></script>
+  <script defer src="./telegram-grupos.js?v=17"></script>
   <script defer src="./monitor-rede.js?v=1"></script>
   <script defer src="./monitor-rede-live.js?v=4"></script>
   <script defer src="./monitor-direto.js?v=1"></script>
-  <link rel="stylesheet" href="./consolidacao.css?v=1">
-  <script defer src="./consolidacao.js?v=1"></script>
+  <link rel="stylesheet" href="./consolidacao.css?v=2">
+  <script defer src="./consolidacao.js?v=2"></script>
   <script type="module" src="./cloud.js?v=2.2.0"></script>
 </head>
 <body>
@@ -50,12 +50,12 @@
         <button type="button" data-page="telegram"><span class="nav-icon" aria-hidden="true">↗</span><span>Solicitações / Telegram</span></button><button type="button" data-page="supervision" hidden><span class="nav-icon" aria-hidden="true">✓</span><span>Supervisão / histórico</span></button>
         <button type="button" data-page="monitor"><span class="nav-icon" aria-hidden="true">◉</span><span>Monitoramento</span></button>
         <button type="button" data-page="printing"><span class="nav-icon" aria-hidden="true">▤</span><span>Impressões</span></button>
-        <a href="./administrativo/" data-module="admin" class="central-link"><span class="nav-icon" aria-hidden="true">▣</span><span>ERP Administrativo</span></a><button type="button" data-page="network"><span class="nav-icon" aria-hidden="true">⌁</span><span>Monitoramento de rede</span></button><div class="central-nav-spacer"></div><button type="button" data-page="settings"><span class="nav-icon" aria-hidden="true">⚙</span><span>Configurações</span></button>
+        <a href="./administrativo/" data-module="admin" class="central-link"><span class="nav-icon" aria-hidden="true">▣</span><span>ERP Administrativo</span></a><button type="button" data-page="network"><span class="nav-icon" aria-hidden="true">⌁</span><span>Monitoramento de rede</span></button><div class="central-nav-spacer"></div><button type="button" data-page="settings"><span class="nav-icon" aria-hidden="true">⚙</span><span>Configurações</span></button><div class="central-account-separator"></div><button class="btn btn-primary btn-small" id="loginButton"><span class="nav-icon" aria-hidden="true">○</span><span>Entrar com Google</span></button><button class="btn btn-ghost btn-small" id="logoutButton" hidden><span class="nav-icon" aria-hidden="true">↪</span><span>Sair</span></button>
       </nav>
       <div class="header-actions">
         <span class="mode-pill" id="modePill"><span class="online-dot"></span> Aguardando login</span>
-        <button class="btn btn-primary btn-small" id="loginButton">Entrar com Google</button>
-        <button class="btn btn-ghost btn-small" id="logoutButton" hidden>Sair</button>
+        
+        
         <button class="btn btn-ghost" id="exportButton" title="Exportar backup JSON">↓ <span>Backup</span></button>
         <button class="btn btn-ghost" id="importButton" title="Importar backup JSON">↑ <span>Restaurar</span></button>
         <input id="importFile" type="file" accept=".json,application/json" hidden>
@@ -265,10 +265,10 @@
         <div id="monitorTelegramPanel" role="tabpanel" aria-labelledby="monitorTelegramTab">
           <div class="tg-page-head">
           <div><span class="page-eyebrow">04 / CONFERÊNCIA E RELATÓRIOS</span><h2>Monitoramento</h2><p>Consulte avisos recebidos de alterações de preços, cadastros e validades, separados por grupo e tópico.</p></div>
-          <div class="tg-monitor-header-actions"><span class="tg-warning-label">Sincronização sob demanda</span><button type="button" id="tgReportOpen" hidden class="btn btn-primary tg-report-launcher central-legacy-report" aria-expanded="false" aria-controls="tgReportContainer">▤ Relatório TXT</button></div>
+          <div class="tg-monitor-header-actions"><span class="tg-warning-label">Sincronização sob demanda</span></div>
         </div>
         <section class="tg-workspace tg-monitor-workspace" aria-label="Painel de monitoramento">
-          <div id="centralReportMount"></div><details class="central-advanced"><summary>Histórico, visualização de avisos e configurações avançadas</summary><div id="tgMonitorMount"></div></details>
+          <div id="centralReportMount"></div><details class="central-advanced"><summary>Histórico, visualização de avisos e configurações avançadas</summary><button type="button" id="tgReportOpen" class="btn btn-ghost btn-small" aria-expanded="false" aria-controls="tgReportContainer">Relatório do histórico local</button><div id="tgMonitorMount"></div></details>
         </section>
         </div>
         <div id="monitorRedePanel" class="nr-panel" role="tabpanel" aria-labelledby="monitorRedeTab" hidden>

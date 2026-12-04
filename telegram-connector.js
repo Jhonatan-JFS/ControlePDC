@@ -1169,9 +1169,13 @@
         verify();
         const actual=myGroups.find(g=>g.id===s.group.id);
         if(!actual)throw new Error("Origem indisponível na conta conectada: "+s.name);
+        if(actual.isForum&&s.topicId==null)throw new Error("Configure um tópico para "+s.name+".");
         const g={telegramId:actual.id,telegramName:actual.name,name:s.name,topicId:s.topicId,topicName:s.group.topics.find(t=>t.id===s.topicId)?.name||""};
         onProgress?.("Localizando mensagens: "+s.name);
-        const anchor=await findDateAnchor(actual.id,new Date(at).toISOString(),db);
+        const dateIso=new Date(at).toISOString();
+        // Revalidar a âncora diretamente na conta conectada para cada consulta.
+        delete db.dateAnchors[actual.id+"|"+dateIso];
+        const anchor=await findDateAnchor(actual.id,dateIso,db);
         let cursor=Math.max(1,Number(anchor.cursor)||1),more=true,read=0;
         const add=m=>{
           const stamp=Date.parse(m.date);

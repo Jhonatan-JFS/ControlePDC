@@ -133,7 +133,7 @@
   function renderModelChoices(){
     const mount=$("tgModelChoices");if(!mount)return;
     const norm=t=>String(t||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
-    mount.innerHTML=templates.categories.map(cat=>{
+    mount.innerHTML=templates.categories.filter(cat=>cat.ids.some(id=>templates.isMaterial(id)===templates.isMaterial(modelId))).map(cat=>{
       if(modelCategory!=="all"&&modelCategory!==cat.name)return "";
       const visible=cat.ids.filter(id=>norm(modelMap.get(id)?.name).includes(norm(modelSearch))||norm(cat.name).includes(norm(modelSearch)));
       if(!visible.length)return "";
@@ -144,8 +144,9 @@
   }
   function renderCompose(){
     const m=model();
-    const categoryOptions='<option value="all">Todas as categorias</option>'+templates.categories.map(c=>'<option value="'+esc(c.name)+'"'+(modelCategory===c.name?' selected':'')+'>'+esc(c.name)+'</option>').join("");
+    const categoryOptions='<option value="all">Todas as categorias</option>'+templates.categories.filter(c=>c.ids.some(id=>templates.isMaterial(id)===templates.isMaterial(modelId))).map(c=>'<option value="'+esc(c.name)+'"'+(modelCategory===c.name?' selected':'')+'>'+esc(c.name)+'</option>').join("");
     pane.innerHTML=header("Nova solicitação","Crie, copie ou registre no Controle PDC mesmo sem conectar o Telegram. Conecte apenas para enviar diretamente aos grupos e tópicos.")+
+      '<div class="central-request-tabs" role="group" aria-label="Tipo de solicitação"><button type="button" class="btn '+(!templates.isMaterial(modelId)?'btn-primary':'btn-soft')+'" data-request-kind="product">Solicitações de produtos</button><button type="button" class="btn '+(templates.isMaterial(modelId)?'btn-primary':'btn-soft')+'" data-request-kind="material">Solicitações de materiais</button></div>'+
       '<div class="tg-compose-layout"><aside class="tg-model-catalog"><div class="tg-setup-eyebrow">ESCOLHA O MODELO</div>'+
       '<div class="tg-model-filters"><input id="tgModelSearch" type="search" placeholder="Buscar modelo…" value="'+esc(modelSearch)+'" aria-label="Buscar modelo"><select id="tgModelCategory" aria-label="Filtrar categorias">'+categoryOptions+'</select></div><div id="tgModelChoices"></div></aside>'+
       '<section class="tg-compose-form">'+
@@ -154,7 +155,7 @@
       '<div class="tg-preview-panel"><div class="tg-preview-head"><strong>Prévia da mensagem</strong><span>Separação entre produtos preservada</span></div><pre id="tgPreview"></pre></div>'+
       '<div class="tg-editor-actions"><button type="button" class="btn btn-soft" id="tgSaveDraft">Salvar rascunho</button><button type="button" class="btn btn-ghost" id="tgCopyMessage">Copiar mensagem</button><button type="button" class="btn btn-soft" id="tgRegisterPDC">Registrar na supervisão</button><button type="button" class="btn btn-soft" id="tgCopyRegister">Copiar e registrar</button><button type="button" class="btn btn-primary" id="tgSendMessage">Enviar pelo Telegram</button></div>'+
       '<p id="tgNotice" class="tg-notice" role="status" aria-live="polite"></p></section></div>';
-    renderModelChoices();updatePreview();if(templates.isMaterial(modelId)){ $("tgRegisterPDC")?.remove();$("tgCopyRegister")?.remove();const hint=pane.querySelector(".tg-preview-head span");if(hint)hint.textContent="Mensagem independente de reposição / compra";const description=pane.querySelector(".tg-workspace-head p");if(description)description.textContent="Monte a lista, copie ou envie diretamente para o destino deste modelo.";}const send=$("tgSendMessage");if(send){send.disabled=sendInProgress||!window.TelegramConnector?.connected?.();send.title=send.disabled?"Conecte o Telegram para enviar diretamente.":"Envia e registra na supervisão.";}
+    renderModelChoices();updatePreview();if(templates.isMaterial(modelId)){ $("tgRegisterPDC")?.remove();$("tgCopyRegister")?.remove();const hint=pane.querySelector(".tg-preview-head span");if(hint)hint.textContent="Mensagem independente de reposição / compra";const description=pane.querySelector(".tg-workspace-head p");if(description)description.textContent="Monte a lista, copie ou envie diretamente para o destino deste modelo.";}const send=$("tgSendMessage");if(send){send.disabled=sendInProgress||!window.TelegramConnector?.connected?.();send.title=send.disabled?"Conecte o Telegram para enviar diretamente.":(templates.isMaterial(modelId)?"Envia para os destinos vinculados.":"Envia e registra na supervisão.");}
   }
   function routingSummary(){
     const rows=state.groups.map(g=>{
@@ -378,6 +379,7 @@
     store();updatePreview();
   });
   pane.addEventListener("click",async e=>{
+    const kind=e.target.closest("[data-request-kind]");if(kind){const material=kind.dataset.requestKind==="material";if(material!==templates.isMaterial(modelId)){modelId=material?"matBobinas":"cadastro";modelCategory="all";modelSearch="";openModelCategory=model().category;renderCompose();}return;}
     const category=e.target.closest("[data-tg-cat]");
     if(category){openModelCategory=openModelCategory===category.dataset.tgCat?"":category.dataset.tgCat;renderModelChoices();return;}
     const selectedModel=e.target.closest("[data-tg-model]");
