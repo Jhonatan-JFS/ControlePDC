@@ -146,3 +146,5 @@ body .app-shell .topbar .header-actions .mode-pill{width:auto;min-height:30px;fo
  :is(#supervisionPage,#pdcPage) .req-history-toggle{padding:12px 10px;font-size:13px}
  :is(#supervisionPage,#pdcPage) .req-history-list{padding:8px}
 }
+
+.central-report .central-time-note{font-size:12px;color:var(--muted);margin:0 0 10px}.central-report-fields label{min-width:0}.central-report-fields input[type=time]{box-sizing:border-box;min-width:0;color-scheme:dark}
