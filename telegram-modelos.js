@@ -9,7 +9,8 @@
   {name:"Grades e Unidades",ids:["desmembrar"]},
   {name:"Promoções e Validades",ids:["promoEntrar","promoSair","validadeAdd","validadeRemove"]},
   {name:"Dados do Produto",ids:["nome"]},
-  {name:"Solicitações de materiais",ids:["matBobinas","matTintas","matPapeis","matAvulso"]}
+  {name:"Solicitações de materiais",ids:["matBobinas","matTintas","matPapeis","matAvulso"]},
+  {name:"Usuários",ids:["tabletUser"]}
  ];
  const catalog={
   cadastro:{name:"Cadastro de Produto",multi:true,cat:"new"},
@@ -26,14 +27,18 @@
   validadeAdd:{name:"Adição de Validade",multi:true,cat:"promo"},
   validadeRemove:{name:"Remoção de Validade",multi:true,cat:"promo"},
   nome:{name:"Alteração de Nomenclatura",cat:"other"},
-  matBobinas:{name:"Bobinas e Ribbons",multi:true,cat:"other"},matTintas:{name:"Tintas",multi:true,cat:"other"},matPapeis:{name:"Papéis",multi:true,cat:"other"},matAvulso:{name:"Compras avulsas",multi:true,cat:"other"}
+  matBobinas:{name:"Bobinas e Ribbons",multi:true,cat:"other"},matTintas:{name:"Tintas",multi:true,cat:"other"},matPapeis:{name:"Papéis",multi:true,cat:"other"},matAvulso:{name:"Compras avulsas",multi:true,cat:"other"},
+  tabletUser:{name:"Cadastros de Usuários",multi:true,cat:"other"}
  };
  const models=categories.flatMap(cat=>cat.ids.map(id=>({id,name:catalog[id].name,category:cat.name,multi:!!catalog[id].multi,pdcCategory:catalog[id].cat})));
  const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
  const val=s=>String(s??"").trim();
  const materialIds=new Set(["matBobinas","matTintas","matPapeis","matAvulso"]);
  const isMaterial=id=>materialIds.has(id);
- const defaults=id=>({category:catalog[id]?.cat||"other",eanMode:"CI",unit:"Un",rows:[{}],date:"",memo:""});
+ const isTablet=id=>id==="tabletUser";
+ const requestKind=id=>isTablet(id)?"tablet":isMaterial(id)?"material":"product";
+ const isIndependent=id=>requestKind(id)!=="product";
+ const defaults=id=>({category:catalog[id]?.cat||"other",eanMode:"CI",unit:"Un",userAction:"cadastro",rows:[{}],date:"",memo:""});
  const rows=(id,d)=>catalog[id]?.multi?(d.rows||[{}]):[d];
  const code=r=>val(r.ci||r.cb);
 
@@ -82,6 +87,29 @@
    '<button type="button" id="tgAddRow" class="btn btn-soft btn-small req-add">＋ Adicionar material</button>';
  }
 
+
+ function tabletMessage(d){
+   const action=d.userAction||"cadastro",altering=action==="alteracao";
+   const heading={cadastro:"Por favor, cadastrar os usuários abaixo nos tablets:",alteracao:"Por favor, alterar os usuários abaixo nos tablets:",remocao:"Por favor, remover os usuários abaixo dos tablets:"}[action]||"";
+   const lines=(d.rows||[]).filter(r=>val(r.name)).map(r=>{
+     const current="Nome: "+val(r.name)+(val(r.userCode)?"\nUsuário: "+val(r.userCode):"");
+     return current+(altering?(val(r.newName)?"\nNovo nome: "+val(r.newName):"")+(val(r.newUserCode)?"\nNovo usuário: "+val(r.newUserCode):""):"");
+   });
+   return heading+"\n\n"+lines.join("\n\n");
+ }
+ function tabletValidate(d){
+   const action=d.userAction||"cadastro";
+   if(!["cadastro","alteracao","remocao"].includes(action))return "Selecione a operação.";
+   if(!Array.isArray(d.rows)||!d.rows.length||d.rows.some(r=>!val(r.name)))return "Informe o nome de cada usuário.";
+   if(action==="alteracao"&&d.rows.some(r=>!val(r.newName)&&!val(r.newUserCode)))return "Informe o novo nome ou novo usuário para cada alteração.";
+   return "";
+ }
+ function tabletForm(d){
+   const action=d.userAction||"cadastro",altering=action==="alteracao";
+   return '<div class="req-form-heading"><div><small>USUÁRIOS DOS TABLETS</small><h3>Cadastros de Usuários</h3></div><button type="button" id="tgClearDraft" class="btn btn-ghost btn-small">Limpar</button></div><div class="req-fields">'+select({...d,userAction:action},"userAction","Operação",[["cadastro","Cadastro"],["alteracao","Alteração"],["remocao","Remoção"]])+'</div>'+
+   (d.rows||[{}]).map((r,i)=>'<div class="req-product-row"><div class="req-product-head"><b>Usuário '+(i+1)+'</b>'+(d.rows.length>1?'<button type="button" data-tg-remove-row="'+i+'" class="btn btn-link">Remover</button>':'')+'</div><div class="req-fields">'+rowField(d,i,"name",altering?"Nome atual":"Nome")+rowField(d,i,"userCode","Usuário / código (opcional)")+(altering?rowField(d,i,"newName","Novo nome (se mudar)")+rowField(d,i,"newUserCode","Novo usuário / código (se mudar)"):"")+'</div></div>').join("")+
+   '<button type="button" id="tgAddRow" class="btn btn-soft btn-small req-add">＋ Adicionar usuário</button>';
+ }
  function formatMoney(s){
   const raw=val(s).replace(/^R\$\s*/,"").replace(/\s/g,"");
   if(!raw)return "";
@@ -118,6 +146,7 @@
   }
  }
  function message(id,d){
+  if(isTablet(id))return tabletMessage(d);
   if(isMaterial(id))return materialMessage(id,d);
   const text=rows(id,d).filter(r=>["cadastro","cadastroNFe"].includes(id)?val(r.name):code(r)).map(r=>rowMessage(id,d,r)).filter(Boolean);
   // Separação aprovada: uma linha em branco entre produtos, sem separar CI e CB.
@@ -137,6 +166,7 @@
   }
  }
  function validate(id,d){
+  if(isTablet(id))return tabletValidate(d);
   if(isMaterial(id))return materialValidate(id,d);
   if(!catalog[id])return "Modelo desconhecido.";
   if(id==="cadastro"){
@@ -177,6 +207,7 @@
   return '<label class="req-field">'+esc(label)+'<select data-tg-field="'+esc(key)+'">'+choices.map(([k,name])=>'<option value="'+esc(k)+'"'+(d[key]===k?" selected":"")+'>'+esc(name)+'</option>').join("")+'</select></label>';
  }
  function form(id,d){
+  if(isTablet(id))return tabletForm(d);
   if(isMaterial(id))return materialForm(id,d);
   const meta=catalog[id];if(!meta)return '<p class="req-warning">Modelo indisponível.</p>';
   let extras=select(d,"category","Categoria no Controle PDC",[["increase","Aumento"],["decrease","Redução"],["new","Novo"],["promo","Promoção"],["other","Outros"]]);
@@ -219,7 +250,7 @@
   return '<div class="req-form-heading"><div><small>MODELO SELECIONADO</small><h3>'+esc(meta.name)+'</h3></div><button type="button" class="btn btn-ghost btn-small" id="tgClearDraft">Limpar</button></div>'+(id==="cadastro"?'<p class="req-muted">Produto novo: informe o nome e, se houver, o CB. O CI será atribuído após o cadastro.</p>':"")+extra+simple+memo;
  }
  function requestEntries(id,d,submissionId,createdAt=new Date().toISOString()){
-  const meta=catalog[id];if(!meta||validate(id,d))return [];
+  const meta=catalog[id];if(!meta||isIndependent(id)||validate(id,d))return [];
   const model=models.find(m=>m.id===id),msg=message(id,d);
   const category=["increase","decrease","new","promo","other"].includes(d.category)?d.category:meta.cat;
   return rows(id,d).filter(r=>["cadastro","cadastroNFe"].includes(id)?val(r.name):code(r)).map((r,i)=>({
@@ -232,5 +263,5 @@
     status:"awaiting",reviewedAt:"",reason:"",pdcItemId:null,origin:"telegram-solicitacoes"
   }));
  }
- window.TelegramTemplates={models,categories,defaults,form,message,validate,rowMessage,formatMoney,dateValue,requestEntries,isMaterial};
+ window.TelegramTemplates={models,categories,defaults,form,message,validate,rowMessage,formatMoney,dateValue,requestEntries,isMaterial,isTablet,requestKind,isIndependent};
 })();
