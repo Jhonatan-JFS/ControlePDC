@@ -58,5 +58,39 @@
     else target.removeAttribute?.("aria-invalid");
     return true;
   }
-  window.SolicitacaoDatas={normalize,mask,input,blur};
+  const meses=["JANEIRO","FEVEREIRO","MARÇO","ABRIL","MAIO","JUNHO","JULHO","AGOSTO","SETEMBRO","OUTUBRO","NOVEMBRO","DEZEMBRO"];
+  const unaccented=value=>String(value||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toUpperCase().trim();
+  // Validade promocional admite tanto precisão de dia quanto mês/ano.
+  function validity(value){
+    const raw=String(value??"").trim();
+    if(!raw)return "";
+    let m=raw.match(/^([A-Za-zÀ-ÿÇç]+)[\s/.\-]+(\d{4})$/u);
+    if(m){
+      const index=meses.findIndex(n=>unaccented(n)===unaccented(m[1]));
+      const year=Number(m[2]);
+      return index>=0 && year>=1000 && year<=9999?meses[index]+"/"+m[2]:null;
+    }
+    m=raw.match(/^(\d{1,2})[/.\-](\d{4})$/)||raw.match(/^(\d{2})(\d{4})$/);
+    if(m){
+      const month=Number(m[1]),year=Number(m[2]);
+      return month>=1&&month<=12&&year>=1000&&year<=9999?meses[month-1]+"/"+m[2]:null;
+    }
+    return normalize(raw);
+  }
+  function validityInput(target){
+    if(!target||!target.hasAttribute?.("data-validity-input"))return false;
+    // Sem máscara ambígua: 12/2026 (mês) e 01/12/2026 (dia) são distintos.
+    target.removeAttribute?.("aria-invalid");
+    return true;
+  }
+  function validityBlur(target){
+    if(!target||!target.hasAttribute?.("data-validity-input"))return false;
+    const raw=String(target.value||"").trim(),formatted=validity(raw);
+    if(formatted!==null)target.value=formatted;
+    if(raw&&formatted===null)target.setAttribute?.("aria-invalid","true");
+    else target.removeAttribute?.("aria-invalid");
+    return true;
+  }
+  window.SolicitacaoDatas={normalize,mask,input,blur,validity,validityInput,validityBlur};
+
 })();
