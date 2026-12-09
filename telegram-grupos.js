@@ -357,6 +357,7 @@
     const el=e.target;
     if(el.id==="tgModelSearch"){modelSearch=el.value;renderModelChoices();return;}
     if(el.hasAttribute?.("data-date-input"))window.SolicitacaoDatas.input(el);
+    if(el.hasAttribute?.("data-validity-input"))window.SolicitacaoDatas.validityInput(el);
     const d=draft();
     if(el.dataset.tgRow!==undefined){
       const i=Number(el.dataset.tgRow),key=el.dataset.tgKey;
@@ -372,8 +373,9 @@
   });
   pane.addEventListener("focusout",e=>{
     const el=e.target;
-    if(!el.hasAttribute?.("data-date-input"))return;
-    window.SolicitacaoDatas.blur(el);
+    if(!el.hasAttribute?.("data-date-input")&&!el.hasAttribute?.("data-validity-input"))return;
+    if(el.hasAttribute("data-validity-input"))window.SolicitacaoDatas.validityBlur(el);
+    else window.SolicitacaoDatas.blur(el);
     const i=Number(el.dataset.tgRow),d=draft();
     if(Number.isInteger(i)&&d.rows?.[i])d.rows[i].date=el.value;
     store();updatePreview();
