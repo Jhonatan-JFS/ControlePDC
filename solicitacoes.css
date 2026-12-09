@@ -42,3 +42,7 @@
 /* Campos de validade das solicitações: sempre DD/MM/AAAA, sem alterar o calendário PDC. */
 #requestsPage input[data-date-input][aria-invalid="true"],
 #telegramPage input[data-date-input][aria-invalid="true"]{border-color:#e78b83!important;outline:1px solid #e78b83!important}
+
+/* Validade mensal ou por dia: erro de formato visualmente indicado. */
+#telegramPage input[data-validity-input][aria-invalid="true"],
+#requestsPage input[data-validity-input][aria-invalid="true"]{border-color:#e78b83!important;outline:1px solid #e78b83!important}
