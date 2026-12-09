@@ -1,3 +1,20 @@
+## Solicitação de Entrada de Promoção — formato aprovado (09/12/2026)
+
+A quantidade é exibida **exclusivamente no cabeçalho**, como em `Por favor, colocar em Promoção - 70 Unidades:`. O produto permanece na linha `CI - NOME`, seguido de `CB: ...` quando preenchido e de `Validade: ...` quando informada.
+
+A validade aceita **DD/MM/AAAA** (ex.: `01/12/2026`) ou **MÊS/AAAA** (ex.: `DEZEMBRO/2026`). Também é possível informar `12/2026`, convertido para `DEZEMBRO/2026`. Datas completas **não perdem o dia**. Datas inválidas são rejeitadas. Nenhum dia é criado para valores que informam só o mês.
+
+Modelo:
+
+```text
+Por favor, colocar em Promoção - 70 Unidades:
+14703 - MAVALÉRIO COBERTURA PREMIUM BRANCA 1,01Kg
+CB: 7896072692310
+Validade: DEZEMBRO/2026
+```
+
+Se vários produtos compartilharem a mesma quantidade consecutivamente, o cabeçalho aparece uma vez. Se as quantidades diferirem, inicia-se outro bloco de promoção, preservando a ordem original e uma linha em branco entre os produtos. A regra de validade também se aplica à **Adição de Validade**.
+
 ## Consolidação operacional (04/12/2026)
 
 - Menu lateral principal compacto, com Visão geral e Configurações; Controle PDC oculto por padrão, dados preservados. Supervisão acessível separadamente quando o PDC estiver oculto. ERP Administrativo permanece em sua página própria, acessível no menu.
