@@ -116,7 +116,7 @@
   const n=Number(raw.includes(",")?raw.replace(/\./g,"").replace(",","."):raw);
   return Number.isFinite(n)&&n>=0?n.toLocaleString("pt-BR",{minimumFractionDigits:2,maximumFractionDigits:2}):null;
  }
- function dateValue(s){return window.SolicitacaoDatas.normalize(s);}
+ function dateValue(s){return window.SolicitacaoDatas.validity(s);}
  function rowMessage(id,d,r){
   const ci=val(r.ci),cb=val(r.cb),name=val(r.name),line=ci?(ci+(name?" - "+name:"")):name;
   const withCB=(first,barcode=cb)=>first+(barcode?"\nCB: "+barcode:"");
@@ -130,9 +130,9 @@
    }
    case "cb":return withCB(line,val(r.newCB));
    case "desmembrar":return withCB(line+(qty?" - "+qty:""));
-   case "promoEntrar":return withCB(line+(val(r.qty)?" - "+val(r.qty):""))+(dateValue(r.date)?"\nAté data: "+dateValue(r.date):"");
+   case "promoEntrar":return withCB(line)+(dateValue(r.date)?"\nValidade: "+dateValue(r.date):"");
    case "promoSair":return withCB(line);
-   case "validadeAdd":return withCB(line)+(dateValue(r.date)?"\nAté data: "+dateValue(r.date):"");
+   case "validadeAdd":return withCB(line)+(dateValue(r.date)?"\nValidade: "+dateValue(r.date):"");
    case "validadeRemove":return withCB(line);
    case "ean":return withCB(line);
    case "nome":return withCB("CI - "+ci+"\n\nDE:\n"+val(r.oldName)+"\n\nPARA:\n"+val(r.newName));
@@ -156,7 +156,17 @@
    case "grade":return "Por favor, cadastrar na grade do CI "+val(d.rootCI)+" - "+val(d.rootName)+".\n"+text.join("\n\n");
    case "cb":return "Por favor, atualizar CB:\n"+text.join("\n\n");
    case "desmembrar":return "Por favor, desmembrar em "+(d.unit==="Personalizado"?val(d.customUnit):d.unit)+(val(d.qty)?" ("+val(d.qty)+")":"")+":\n"+text.join("\n────────\n");
-   case "promoEntrar":return "Por favor, colocar em Promoção:\n"+text.join("\n\n");
+   case "promoEntrar":{
+     // Quantidade no cabeçalho. Quantidades diferentes geram blocos na ordem original.
+     const validRows=rows(id,d).filter(r=>code(r)),blocks=[];
+     for(const r of validRows){
+       const quantity=val(r.qty),last=blocks[blocks.length-1];
+       if(last&&last.quantity===quantity)last.products.push(rowMessage(id,d,r));
+       else blocks.push({quantity,products:[rowMessage(id,d,r)]});
+     }
+     return blocks.map(b=>"Por favor, colocar em Promoção"+(b.quantity?" - "+b.quantity:"")+":\n"+
+       b.products.join("\n\n")).join("\n\n");
+    }
    case "promoSair":return "Por favor, retirar a Promoção:\n"+text.join("\n\n");
    case "validadeAdd":return "Por favor, colocar em Promoção:\n"+text.join("\n\n");
    case "validadeRemove":return "Por favor, retirar a Promoção:\n"+text.join("\n\n");
@@ -190,7 +200,7 @@
   if(id==="nome"&&(!val(d.ci)||!val(d.oldName)||!val(d.newName)))return "Informe CI, nome atual e novo nome.";
   for(const r of all){
     if((r.cost&&formatMoney(r.cost)===null)||(r.sale&&formatMoney(r.sale)===null))return "Verifique os valores: use números positivos.";
-    if(val(r.date)&&dateValue(r.date)===null)return "Data inválida. Informe a validade no formato DD/MM/AAAA (ex.: 27/10/2026).";
+    if(val(r.date)&&dateValue(r.date)===null)return "Validade inválida. Informe DD/MM/AAAA ou MÊS/AAAA (ex.: 01/12/2026 ou DEZEMBRO/2026).";
   }
   if(id==="custo"&&!val(d.cost))return "Informe o valor de custo.";
   if(id==="desmembrar"&&d.unit==="Personalizado"&&!val(d.customUnit))return "Informe a unidade personalizada.";
@@ -201,7 +211,7 @@
  }
  function rowField(d,i,key,label){
   const raw=(d.rows||[])[i]?.[key]||"",shown=key==="date"?(dateValue(raw)||raw):raw;
-  return '<label class="req-field">'+esc(label)+'<input data-tg-row="'+i+'" data-tg-key="'+esc(key)+'" value="'+esc(shown)+'"'+(key==="date"?' data-date-input="true" inputmode="numeric" maxlength="10" placeholder="DD/MM/AAAA"':'')+' autocomplete="off"></label>';
+  return '<label class="req-field">'+esc(label)+'<input data-tg-row="'+i+'" data-tg-key="'+esc(key)+'" value="'+esc(shown)+'"'+(key==="date"?' data-validity-input="true" placeholder="01/12/2026 ou DEZEMBRO/2026"':'')+' autocomplete="off"></label>';
  }
  function select(d,key,label,choices){
   return '<label class="req-field">'+esc(label)+'<select data-tg-field="'+esc(key)+'">'+choices.map(([k,name])=>'<option value="'+esc(k)+'"'+(d[key]===k?" selected":"")+'>'+esc(name)+'</option>').join("")+'</select></label>';
@@ -235,7 +245,7 @@
     return '<div class="req-product-row"><div class="req-product-head"><b>Produto '+(i+1)+'</b>'+(d.rows.length>1?'<button type="button" data-tg-remove-row="'+i+'" class="btn btn-link">Remover</button>':"")+'</div><div class="req-fields">'+
        rowField(d,i,"ci","CI")+rowField(d,i,"name","Nome do produto")+(id==="cb"?"":rowField(d,i,"cb","CB (opcional)"))+
        (id==="cb"?rowField(d,i,"newCB","CB (novo código)"):"")+
-       (["promoEntrar","validadeAdd"].includes(id)?rowField(d,i,"date","Validade (DD/MM/AAAA)"):"")+
+       (["promoEntrar","validadeAdd"].includes(id)?rowField(d,i,"date","Validade (dia/mês/ano ou mês/ano)"):"")+
        (id==="promoEntrar"?rowField(d,i,"qty","Quantidade"):"")+
        '</div><div class="req-row-copy"><button type="button" data-tg-copy-row="'+i+'" class="btn btn-ghost btn-small">Copiar produto</button><button type="button" data-tg-copy-part="ci" data-tg-which="'+i+'" class="btn btn-link">CI</button><button type="button" data-tg-copy-part="'+(id==="cb"?"newCB":"cb")+'" data-tg-which="'+i+'" class="btn btn-link">CB</button><button type="button" data-tg-copy-part="name" data-tg-which="'+i+'" class="btn btn-link">Nome</button></div></div>';
   }
