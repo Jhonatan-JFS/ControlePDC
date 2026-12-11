@@ -93,16 +93,20 @@ async function pairing(){
  const btn=$("jdPair");btn.disabled=true;
  try{const response=await req("/v2/pairings",{});
   $("jdCode").textContent=response.code;$("jdCodeArea").hidden=false;
-  status("Código válido por cinco minutos. Digite no Monitor Windows.","pending");
+  status("Código gerado. Copie e cole no Monitor Windows.","pending");
  }catch(e){status(e.message,"error");}finally{btn.disabled=false;}
 }
 function init(){
  if(!$("jfsDirect"))return;
  const url=new URL(window.location.href);
- if(url.searchParams.get("jfsDirect")==="1") {
-   document.querySelector('[data-page="monitor"]')?.click();
-   document.querySelector('[data-monitor-area="rede"]')?.click();
+ if(url.searchParams.get("jfsDirect")==="1" || url.searchParams.get("jfsNetwork")==="1") {
+   setTimeout(()=>{
+     const nav=document.querySelector('[data-page="network"]');
+     if(nav)nav.click(); else { document.querySelector('[data-page="monitor"]')?.click(); document.querySelector('[data-monitor-area="rede"]')?.click(); }
+     refresh(true);
+   },0);
    url.searchParams.delete("jfsDirect");
+   url.searchParams.delete("jfsNetwork");
    history.replaceState(history.state,"",url.pathname+url.search+url.hash);
  }
  $("jdPair").addEventListener("click",pairing);

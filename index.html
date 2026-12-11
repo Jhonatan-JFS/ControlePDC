@@ -34,7 +34,7 @@
   <script defer src="./telegram-grupos.js?v=19"></script>
   <script defer src="./monitor-rede.js?v=1"></script>
   <script defer src="./monitor-rede-live.js?v=4"></script>
-  <script defer src="./monitor-direto.js?v=1"></script>
+  <script defer src="./monitor-direto.js?v=2"></script>
   <link rel="stylesheet" href="./consolidacao.css?v=5">
   <script defer src="./consolidacao.js?v=4"></script>
   <script type="module" src="./cloud.js?v=2.2.0"></script>
@@ -272,11 +272,30 @@
             <div>
               <span class="page-eyebrow">JFS CONNECT / MONITORAMENTO</span>
               <h2>Monitoramento de Rede</h2>
-              <p>Acompanhe computadores e impressoras reportados pela central JFS Connect.</p>
+              <p>Vincule e acompanhe os computadores e impressoras em um só painel.</p>
             </div>
-            <span class="nr-status"><span class="nr-status-dot" aria-hidden="true"></span> Serviço Cloudflare disponível</span>
+            <span class="nr-status"><span class="nr-status-dot" aria-hidden="true"></span> Conexão autenticada</span>
           </header>
-          <div class="nr-empty">
+          <section id="jfsDirect" aria-label="JFS Connect v2 - Monitoramento direto">
+            <h3>Computadores vinculados</h3>
+            <p>Abra o JFS Monitor no computador, gere um código abaixo e cole no programa. A conexão é direta, sem IP, central intermediária ou chave da Cloudflare.</p>
+            <div class="jd-buttons">
+              <button type="button" class="btn btn-primary btn-small" id="jdPair">+ Adicionar computador</button><a class="btn btn-soft btn-small" href="https://github.com/Jhonatan-JFS/JFSConnect/releases/tag/jfs-direct-cloud-v2-b86773f" target="_blank" rel="noopener">Baixar JFS Monitor (Windows)</a>
+              <button type="button" class="btn btn-soft btn-small" id="jdRefresh">Atualizar agora</button>
+            </div>
+            <div id="jdCodeArea" hidden>
+              <p>Copie este código de uso único, válido por 5 minutos, e cole no JFS Monitor do computador que deseja vincular.</p>
+              <div id="jdCode" aria-label="Código de vínculo"></div>
+              <button type="button" class="btn btn-soft btn-small" id="jdCopy">Copiar código</button>
+            </div>
+            <span id="jdStatus" role="status" aria-live="polite">Entre com Google para consultar os Monitores.</span>
+            <div id="jdSummary" class="jd-summary">Aguardando inventário</div>
+            <div id="jdDevices" class="jd-devices" aria-label="Computadores vinculados"></div>
+            <h3 style="margin-top:21px">Histórico de eventos e reparos</h3>
+            <div id="jdEvents" class="jd-events"></div>
+            <p class="jd-footer">Os reparos são enviados somente ao computador escolhido; exigem autorização naquele Monitor e confirmação do nome no site. Limpar filas e reiniciar o Spooler pode afetar impressões em andamento. Não use em equipamentos de produção sem autorização.</p>
+          </section>
+          <details class="nr-guide" style="margin-top:18px"><summary>Modo central local (legado / opcional)</summary><div class="nr-empty">
             <div class="nr-empty-illustration" aria-hidden="true">
               <svg viewBox="0 0 172 110" width="172" height="110" fill="none" xmlns="http://www.w3.org/2000/svg">
                 <path d="M86 34V57M86 57H35V79M86 57H137V79" stroke="#5384AB" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
@@ -294,25 +313,6 @@
             <p>O serviço está publicado. Os dispositivos aparecerão após a configuração do Connect Windows e o primeiro envio autorizado.</p>
             <p class="nr-disclaimer">Os dados são recebidos somente dos monitores autorizados; nenhum computador da rede é acessado diretamente pelo site.</p>
           </div>
-          <section id="jfsDirect" aria-label="JFS Connect v2 - Monitoramento direto">
-            <h3>JFS Connect v2 — Monitoramento direto</h3>
-            <p>O Monitor Windows agora pode enviar informações para este site sem precisar do Connect Windows intermediário. Cada computador tem identificação e permissões próprias, com reparos desligados até serem liberados nele.</p>
-            <div class="jd-buttons">
-              <button type="button" class="btn btn-primary btn-small" id="jdPair">Gerar código para um computador</button>
-              <button type="button" class="btn btn-soft btn-small" id="jdRefresh">Atualizar agora</button>
-            </div>
-            <div id="jdCodeArea" hidden>
-              <p>Código de vínculo temporário — válido por 5 minutos. Insira em <strong>JFS Monitor → Configurar → Conexão direta ao site</strong>.</p>
-              <div id="jdCode" aria-label="Código de vínculo"></div>
-              <button type="button" class="btn btn-soft btn-small" id="jdCopy">Copiar código</button>
-            </div>
-            <span id="jdStatus" role="status" aria-live="polite">Entre com Google para consultar os Monitores.</span>
-            <div id="jdSummary" class="jd-summary">Aguardando inventário</div>
-            <div id="jdDevices" class="jd-devices" aria-label="Computadores vinculados"></div>
-            <h3 style="margin-top:21px">Histórico de eventos e reparos</h3>
-            <div id="jdEvents" class="jd-events"></div>
-            <p class="jd-footer">Os reparos são enviados somente ao computador escolhido; exigem autorização naquele Monitor e confirmação do nome no site. Limpar filas e reiniciar o Spooler pode afetar impressões em andamento. Não use em equipamentos de produção sem autorização.</p>
-          </section>
           <section class="nr-connection" aria-label="Conexão com o JFS Connect">
             <div class="nr-connection-header"><strong>Conexão com a central</strong><span id="nrLiveStatus" role="status" aria-live="polite">Não configurado</span></div>
             <p>Serviço JFS Cloudflare pré-configurado. Entre com uma conta Google autorizada e clique em Atualizar para consultar os relatórios. O segredo de envio fica somente no Windows.</p>
@@ -337,7 +337,7 @@
             </form>
             <div id="nrTelemetrySummary" class="nr-telemetry-summary" hidden></div>
             <div id="nrDevices" class="nr-devices" aria-label="Computadores e impressoras informados pelo JFS Connect" hidden></div>
-          </section>
+          </section></details>
         </div>
       </section>
       <section id="printingPage" hidden aria-label="Impressões personalizadas"></section>
