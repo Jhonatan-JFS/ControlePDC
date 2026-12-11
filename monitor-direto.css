@@ -53,3 +53,5 @@
 #jfsDirect summary{cursor:pointer;list-style:revert}
 #jfsDirect .jd-printer-group{margin:10px 0}#jfsDirect .jd-printer-group summary{font-size:12px;font-weight:600;color:#b7def4}
 #jfsDirect details.jd-card:not([open]) .jd-head{margin-bottom:0}
+
+#jfsDirect .jd-visibility-group{border:1px solid #355675;padding:12px;margin:10px 0;border-radius:10px}#jfsDirect .jd-visibility-group legend{font-weight:700;color:#b7def4}#jfsDirect .jd-visibility-row{display:flex;align-items:center;gap:12px;padding:8px;border-bottom:1px solid #274258;cursor:pointer}#jfsDirect .jd-visibility-row input{width:18px;height:18px;accent-color:#42bddb;flex-shrink:0}#jfsDirect .jd-visibility-row span{display:grid;gap:3px;overflow-wrap:anywhere}#jfsDirect .jd-visibility-row small{color:#9bbbd1;font-size:11px}

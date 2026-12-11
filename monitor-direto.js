@@ -5,6 +5,35 @@ const $=id=>document.getElementById(id);
 const make=(tag,cls,text)=>{const x=document.createElement(tag);if(cls)x.className=cls;if(text!==undefined)x.textContent=String(text);return x;};
 let devices=[],events=[],inFlight=false,lastDeviceSignature='', selectedDevice='', pairingTimer;
 const drafts=new Map(), expanded=new Set();
+let hiddenPrinters=new Set(), visibilityReady=false, visibilityUid=null, visibilityBusy=false;
+const printerKey=(d,p)=>JSON.stringify([d.id,p.name]);
+const allPrinters=d=>Array.isArray(d.printers)?d.printers:[];
+const visiblePrinters=d=>allPrinters(d).filter(p=>!hiddenPrinters.has(printerKey(d,p)));
+function renderVisibility(){
+ const list=$("jdVisibilityList");if(!list)return;
+ list.replaceChildren();
+ if(!visibilityReady){list.append(make("p","jd-muted","Aguardando preferências da conta Google."));return;}
+ if(!devices.length){list.append(make("p","jd-muted","Nenhum computador vinculado."));return;}
+ for(const d of devices){
+  const group=make("fieldset","jd-visibility-group");group.append(make("legend","",d.name));
+  for(const p of allPrinters(d)){
+   const key=printerKey(d,p), row=make("label","jd-visibility-row"), input=make("input");
+   input.type="checkbox";input.checked=!hiddenPrinters.has(key);input.disabled=visibilityBusy;
+   const info=make("span");info.append(make("strong","",p.name),make("small","",(p.port||"Porta não informada")+" · "+({virtual:"Virtual",shared:"Compartilhada",physical:"Local / rede"})[printerType(p)]));
+   input.addEventListener("change",async()=>{
+    const desired=input.checked, uid=visibilityUid;visibilityBusy=true;renderVisibility();
+    try{await window.JFSNetworkAuth.setPrinterHidden(key,!desired);if(visibilityUid===uid){if(desired)hiddenPrinters.delete(key);else hiddenPrinters.add(key);$("jdVisibilityStatus").textContent="Preferência salva na conta Google.";}}
+    catch(e){$("jdVisibilityStatus").textContent="Não foi possível salvar: "+e.message;}
+    finally{visibilityBusy=false;lastDeviceSignature="";render();renderVisibility();}
+   });row.append(input,info);group.append(row);
+  }list.append(group);
+ }
+}
+window.addEventListener("jfs-printer-visibility",e=>{
+ const detail=e.detail||{};if(detail.uid!==visibilityUid){devices=[];events=[];drafts.clear();expanded.clear();selectedDevice="";lastDeviceSignature="";}
+ visibilityUid=detail.uid;visibilityReady=detail.ready===true;hiddenPrinters=new Set(Array.isArray(detail.keys)?detail.keys:[]);
+ if($("jdMap")){lastDeviceSignature="";render();renderVisibility();}
+});
 function status(text,kind=""){const x=$("jdStatus");x.textContent=text;x.dataset.state=kind;}
 async function req(path,body){
  if(!window.JFSNetworkAuth)throw Error("Faça login Google para utilizar o painel.");
@@ -52,11 +81,11 @@ function renderMap(){
    btn.type="button";btn.append(make("span","jd-map-icon","▣"),make("strong","",d.name),make("small","",d.online?"Conectado":"Sem relatório recente"));
    btn.addEventListener("click",()=>{selectedDevice=d.id;expanded.add(d.id);$("jdListMode").click();lastDeviceSignature="";render();const target=document.getElementById("jd-device-"+d.id);if(target){target.open=true;target.scrollIntoView({block:"nearest",behavior:"smooth"});}});
    branch.append(btn);
-   const ps=Array.isArray(d.printers)?d.printers:[],physical=ps.filter(p=>printerType(p)!=="virtual");
+   const ps=visiblePrinters(d),physical=ps;
    const links=make("div","jd-map-printers");
    for(const p of physical){const card=make("div","jd-map-printer "+(d.online?printerHealth(p):"neutral"));card.append(make("span","jd-map-icon","▤"),make("strong","",p.name),make("small","",!d.online?"Último inventário":(p.jobs||0)+" na fila · "+(p.presence||p.status||"Não verificado")));links.append(card);}
-   if(!physical.length)links.append(make("small","jd-muted","Sem filas físicas/compartilhadas informadas."));
-   const virtualCount=ps.length-physical.length;if(virtualCount)links.append(make("small","jd-muted",virtualCount+" fila(s) virtual(is) recolhida(s)"));
+   if(!physical.length)links.append(make("small","jd-muted","Nenhuma impressora visível."));
+   const hiddenCount=allPrinters(d).length-ps.length;if(hiddenCount)links.append(make("small","jd-muted",hiddenCount+" impressora(s) oculta(s)"));
    branch.append(links);branches.append(branch);
  }
  map.append(branches);
@@ -65,8 +94,8 @@ function render(){
  const list=$("jdDevices");const sig=JSON.stringify(devices.map(({updatedAt,...d})=>d));const changed=sig!==lastDeviceSignature;
  if(changed){lastDeviceSignature=sig;list.replaceChildren();renderMap();
  const active=devices.filter(d=>d.online).length;
- const printers=devices.reduce((n,d)=>n+(d.printers?.length||0),0);
- $("jdSummary").textContent=devices.length+" computador(es) · "+active+" conectado(s) · "+printers+" impressora(s)";
+ const printers=devices.reduce((n,d)=>n+visiblePrinters(d).length,0);const hidden=devices.reduce((n,d)=>n+allPrinters(d).length-visiblePrinters(d).length,0);renderVisibility();
+ $("jdSummary").textContent=devices.length+" computador(es) · "+active+" conectado(s) · "+printers+" impressora(s) visível(is) · "+hidden+" oculta(s)";
  if(!devices.length)list.appendChild(make("p","jd-muted","Nenhum Monitor vinculado. Gere um código para começar."));
  for(const d of devices){
   const card=make("details","jd-card");card.id="jd-device-"+d.id;card.open=expanded.has(d.id)||selectedDevice===d.id||devices.length===1;
@@ -78,14 +107,14 @@ function render(){
   header.append(group,make("span",d.online?"jd-live":"jd-idle",d.online?"Conectado":"Sem relatório recente"));
   card.appendChild(header);
   if(d.warning)card.appendChild(make("p","jd-warning",d.warning));
-  const printers=Array.isArray(d.printers)?d.printers:[];
-  if(!printers.length)card.appendChild(make("p","jd-muted","Nenhuma impressora informada."));
+  const printers=visiblePrinters(d);
+  if(!printers.length)card.appendChild(make("p","jd-muted","Nenhuma impressora visível. Use Gerenciar impressoras para restaurar."));
   for(const type of ["physical","shared","virtual"]){const subset=printers.filter(p=>printerType(p)===type);if(!subset.length)continue;
   const section=make("details","jd-printer-group");section.open=type!=="virtual";section.append(make("summary","",({physical:"Filas locais / de rede",shared:"Filas compartilhadas",virtual:"Filas virtuais"})[type]+" ("+subset.length+")"));
   for(const p of subset){
     const div=make("div","jd-printer");
     div.appendChild(make("strong","",p.name));
-    div.appendChild(make("small","",(p.port||"Porta indefinida")+" · "+(p.presence||p.status||"Não verificado")+" · "+(p.jobs||0)+" trabalho(s)"));
+    div.appendChild(make("small","",(p.port||"Porta indefinida")+" · "+(p.presence||"Presença não verificada")+" · "+(p.status||"Estado do driver não informado")+" · "+(p.jobs||0)+" trabalho(s)"));
     section.appendChild(div);
   }card.append(section);}
   const controls=make("div","jd-actions");
@@ -158,6 +187,8 @@ function init(){
    history.replaceState(history.state,"",url.pathname+url.search+url.hash);
  }
  $("jdPair").addEventListener("click",pairing);
+ $("jdManagePrinters").addEventListener("click",()=>{$("jdVisibility").hidden=!$("jdVisibility").hidden;renderVisibility();});
+ $("jdCloseVisibility").addEventListener("click",()=>{$("jdVisibility").hidden=true;});
  $("jdRefresh").addEventListener("click",()=>{status("Atualizando inventário e permissões…","");refresh(true);});
  $("jdMapMode").addEventListener("click",()=>{$("jdMap").hidden=false;$("jdDevices").hidden=true;$("jdMapMode").setAttribute("aria-pressed","true");$("jdListMode").setAttribute("aria-pressed","false");});
  $("jdListMode").addEventListener("click",()=>{$("jdMap").hidden=true;$("jdDevices").hidden=false;$("jdMapMode").setAttribute("aria-pressed","false");$("jdListMode").setAttribute("aria-pressed","true");});
