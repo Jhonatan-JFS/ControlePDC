@@ -11,16 +11,22 @@ async function req(path,body){
  const token=await window.JFSNetworkAuth.getIdToken();
  const r=await fetch(API+path,{method:body?"POST":"GET",headers:{Authorization:"Bearer "+token,...(body?{"Content-Type":"application/json"}:{})},...(body?{body:JSON.stringify(body)}:{}),cache:"no-store"});
  const j=await r.json().catch(()=>({error:"Resposta inválida"}));
- if(!r.ok)throw Error(j.error||"Falha HTTP "+r.status);
+ if(!r.ok){const error=Error(j.error||"Falha HTTP "+r.status);error.httpStatus=r.status;throw error;}
  return j;
 }
+function connectionState(text,kind){const el=$("jdConnectionState");if(el){el.textContent=text;el.dataset.state=kind;} }
 function refresh(force=false){
  if(inFlight||(!force&&(document.hidden||$("monitorPage")?.hidden||$("monitorRedePanel")?.hidden)))return;
- if(!force&&$("jdDevices")?.contains(document.activeElement)&&["SELECT","INPUT","BUTTON"].includes(document.activeElement.tagName))return;
+ if(!force&&$("jdDevices")?.contains(document.activeElement)&&["SELECT","INPUT"].includes(document.activeElement.tagName))return;
  inFlight=true;
  Promise.all([req("/v2/devices"),req("/v2/events")]).then(([a,b])=>{
-    devices=a.devices||[];events=b.events||[];render();if(!["pending","error"].includes($("jdStatus").dataset.state))status("Central direta conectada","ok");
- }).catch(e=>status("Não foi possível consultar: "+e.message,"error")).finally(()=>{inFlight=false;});
+    devices=a.devices||[];events=b.events||[];render();connectionState("Painel conectado","ok");
+    if(!$("jdCodeArea").hidden||$("jdStatus").dataset.state==="pending")return;
+    status("Inventário atualizado às "+new Date().toLocaleTimeString("pt-BR"),"ok");
+ }).catch(e=>{connectionState("Consulta indisponível","error");
+   if(e.httpStatus===401||e.httpStatus===403||/login|autentica|sessão/i.test(e.message)){devices=[];events=[];lastDeviceSignature="";render();}
+   else {devices=devices.map(d=>({...d,online:false}));lastDeviceSignature="";render();}
+   status("Não foi possível atualizar: "+e.message,"error");}).finally(()=>{inFlight=false;});
 }
 function option(sel,value,label){const o=make("option","",label);o.value=value;sel.appendChild(o);}
 const actionNames={cancel_job:"Cancelar trabalho",clear_queue:"Limpar fila desta impressora",restart_spooler:"Reiniciar Spooler DESTE PC",reset_spooler:"Reparo avançado DESTE PC"};
@@ -160,6 +166,7 @@ function init(){
    catch{status("Copie o código manualmente.","error");}
  });
  document.querySelector('[data-monitor-area="rede"]')?.addEventListener("click",()=>setTimeout(()=>refresh(true),200));
+ document.querySelector('[data-page="network"]')?.addEventListener("click",()=>setTimeout(()=>refresh(true),200));
  document.addEventListener("visibilitychange",()=>{if(!document.hidden)refresh();});
  setInterval(refresh,15000);
  setTimeout(()=>refresh(),500);

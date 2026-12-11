@@ -34,7 +34,7 @@
   <script defer src="./telegram-grupos.js?v=19"></script>
   <script defer src="./monitor-rede.js?v=1"></script>
   <script defer src="./monitor-rede-live.js?v=4"></script>
-  <script defer src="./monitor-direto.js?v=3"></script>
+  <script defer src="./monitor-direto.js?v=4"></script>
   <link rel="stylesheet" href="./consolidacao.css?v=5">
   <script defer src="./consolidacao.js?v=4"></script>
   <script type="module" src="./cloud.js?v=2.2.0"></script>
@@ -274,13 +274,13 @@
               <h2>Monitoramento de Rede</h2>
               <p>Vincule e acompanhe os computadores e impressoras em um só painel.</p>
             </div>
-            <span class="nr-status"><span class="nr-status-dot" aria-hidden="true"></span> Conexão autenticada</span>
+            <span class="nr-status" id="jdConnectionState" role="status">Aguardando consulta</span>
           </header>
           <section id="jfsDirect" aria-label="JFS Connect v2 - Monitoramento direto">
             <h3>Computadores vinculados</h3>
             <p>Abra o JFS Monitor no computador, gere um código abaixo e cole no programa. A conexão é direta, sem IP, central intermediária ou chave da Cloudflare.</p>
             <div class="jd-buttons">
-              <button type="button" class="btn btn-primary btn-small" id="jdPair">+ Adicionar computador</button><a class="btn btn-soft btn-small" href="https://github.com/Jhonatan-JFS/JFSConnect/releases/tag/jfs-direct-cloud-v2-b86773f" target="_blank" rel="noopener">Baixar JFS Monitor (Windows)</a>
+              <button type="button" class="btn btn-primary btn-small" id="jdPair">+ Adicionar computador</button><a class="btn btn-soft btn-small" href="https://github.com/Jhonatan-JFS/JFSConnect/releases" target="_blank" rel="noopener">Baixar JFS Monitor (Windows)</a>
               <button type="button" class="btn btn-soft btn-small" id="jdRefresh">Atualizar agora</button>
             </div>
             <div id="jdCodeArea" hidden>
