@@ -18,7 +18,7 @@
   <link rel="stylesheet" href="./telegram-mapa.css?v=1">
   <link rel="stylesheet" href="./monitor-rede.css?v=1">
   <link rel="stylesheet" href="./monitor-rede-live.css?v=2">
-  <link rel="stylesheet" href="./monitor-direto.css?v=1">
+  <link rel="stylesheet" href="./monitor-direto.css?v=2">
   <script defer src="./solicitacao-datas.js?v=2"></script>
   <script defer src="./app.js?v=2.0.6"></script>
   <script defer src="./solicitacoes.js?v=2.1.0"></script>
@@ -34,7 +34,7 @@
   <script defer src="./telegram-grupos.js?v=19"></script>
   <script defer src="./monitor-rede.js?v=1"></script>
   <script defer src="./monitor-rede-live.js?v=4"></script>
-  <script defer src="./monitor-direto.js?v=2"></script>
+  <script defer src="./monitor-direto.js?v=3"></script>
   <link rel="stylesheet" href="./consolidacao.css?v=5">
   <script defer src="./consolidacao.js?v=4"></script>
   <script type="module" src="./cloud.js?v=2.2.0"></script>
@@ -290,7 +290,7 @@
             </div>
             <span id="jdStatus" role="status" aria-live="polite">Entre com Google para consultar os Monitores.</span>
             <div id="jdSummary" class="jd-summary">Aguardando inventário</div>
-            <div id="jdDevices" class="jd-devices" aria-label="Computadores vinculados"></div>
+            <div class="jd-buttons jd-view-toggle"><button type="button" class="btn btn-soft btn-small" id="jdMapMode" aria-pressed="true">Mapa visual</button><button type="button" class="btn btn-soft btn-small" id="jdListMode" aria-pressed="false">Lista e reparos</button></div><p class="jd-muted">Mapa lógico das conexões ao site e filas reportadas por cada computador; não representa cabos, switches ou presença USB confirmada.</p><div id="jdMap" class="jd-map" aria-label="Mapa lógico dos computadores vinculados"></div><div id="jdDevices" hidden class="jd-devices" aria-label="Computadores vinculados"></div>
             <h3 style="margin-top:21px">Histórico de eventos e reparos</h3>
             <div id="jdEvents" class="jd-events"></div>
             <p class="jd-footer">Os reparos são enviados somente ao computador escolhido; exigem autorização naquele Monitor e confirmação do nome no site. Limpar filas e reiniciar o Spooler pode afetar impressões em andamento. Não use em equipamentos de produção sem autorização.</p>

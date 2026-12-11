@@ -3,7 +3,8 @@
 const API="https://jfs-direct-hub.jhonatan98-furtado98.workers.dev";
 const $=id=>document.getElementById(id);
 const make=(tag,cls,text)=>{const x=document.createElement(tag);if(cls)x.className=cls;if(text!==undefined)x.textContent=String(text);return x;};
-let devices=[],events=[],inFlight=false;
+let devices=[],events=[],inFlight=false,lastDeviceSignature='', selectedDevice='', pairingTimer;
+const drafts=new Map(), expanded=new Set();
 function status(text,kind=""){const x=$("jdStatus");x.textContent=text;x.dataset.state=kind;}
 async function req(path,body){
  if(!window.JFSNetworkAuth)throw Error("Faça login Google para utilizar o painel.");
@@ -17,20 +18,53 @@ function refresh(force=false){
  if(inFlight||(!force&&(document.hidden||$("monitorPage")?.hidden||$("monitorRedePanel")?.hidden)))return;
  inFlight=true;
  Promise.all([req("/v2/devices"),req("/v2/events")]).then(([a,b])=>{
-    devices=a.devices||[];events=b.events||[];render();status("Central direta conectada","ok");
+    devices=a.devices||[];events=b.events||[];render();if(!["pending","error"].includes($("jdStatus").dataset.state))status("Central direta conectada","ok");
  }).catch(e=>status("Não foi possível consultar: "+e.message,"error")).finally(()=>{inFlight=false;});
 }
 function option(sel,value,label){const o=make("option","",label);o.value=value;sel.appendChild(o);}
 const actionNames={cancel_job:"Cancelar trabalho",clear_queue:"Limpar fila desta impressora",restart_spooler:"Reiniciar Spooler DESTE PC",reset_spooler:"Reparo avançado DESTE PC"};
+function printerType(p){
+ const name=String(p.name||""), port=String(p.port||"");
+ if(/OneNote|Microsoft Print to PDF|Microsoft XPS|Fax/i.test(name)||/^(PORTPROMPT:|nul:|FILE:)$/i.test(port))return "virtual";
+ if(name.startsWith("\\\\"))return "shared";
+ return "physical";
+}
+function printerHealth(p){
+ if(/ausente|offline|erro|error|paper jam|sem papel/i.test((p.presence||"")+" "+(p.status||"")))return "error";
+ if((p.jobs||0)>0||/não verificado|nao verificado|indefinido/i.test(p.presence||""))return "warn";
+ return "neutral";
+}
+function renderMap(){
+ const map=$("jdMap");map.replaceChildren();
+ const hub=make("div","jd-map-hub");hub.append(make("strong","","CONTROLE PDC"),make("small","","Monitoramento direto · Cloudflare"));map.append(hub);
+ if(!devices.length){map.append(make("p","jd-muted","Vincule um computador para começar o mapa."));return;}
+ const branches=make("div","jd-map-branches");
+ for(const d of devices){
+   const branch=make("div","jd-map-branch");
+   const btn=make("button","jd-map-pc "+(d.online?"jd-map-online":"jd-map-offline"));
+   btn.type="button";btn.append(make("span","jd-map-icon","▣"),make("strong","",d.name),make("small","",d.online?"Conectado":"Sem relatório recente"));
+   btn.addEventListener("click",()=>{selectedDevice=d.id;expanded.add(d.id);$("jdListMode").click();lastDeviceSignature="";render();const target=document.getElementById("jd-device-"+d.id);if(target){target.open=true;target.scrollIntoView({block:"nearest",behavior:"smooth"});}});
+   branch.append(btn);
+   const ps=Array.isArray(d.printers)?d.printers:[],physical=ps.filter(p=>printerType(p)!=="virtual");
+   const links=make("div","jd-map-printers");
+   for(const p of physical){const card=make("div","jd-map-printer "+(d.online?printerHealth(p):"neutral"));card.append(make("span","jd-map-icon","▤"),make("strong","",p.name),make("small","",!d.online?"Último inventário":(p.jobs||0)+" na fila · "+(p.presence||p.status||"Não verificado")));links.append(card);}
+   if(!physical.length)links.append(make("small","jd-muted","Sem filas físicas/compartilhadas informadas."));
+   const virtualCount=ps.length-physical.length;if(virtualCount)links.append(make("small","jd-muted",virtualCount+" fila(s) virtual(is) recolhida(s)"));
+   branch.append(links);branches.append(branch);
+ }
+ map.append(branches);
+}
 function render(){
- const list=$("jdDevices");list.replaceChildren();
+ const list=$("jdDevices");const sig=JSON.stringify(devices);const changed=sig!==lastDeviceSignature;
+ if(changed){lastDeviceSignature=sig;list.replaceChildren();renderMap();}
  const active=devices.filter(d=>d.online).length;
  const printers=devices.reduce((n,d)=>n+(d.printers?.length||0),0);
  $("jdSummary").textContent=devices.length+" computador(es) · "+active+" conectado(s) · "+printers+" impressora(s)";
  if(!devices.length)list.appendChild(make("p","jd-muted","Nenhum Monitor vinculado. Gere um código para começar."));
  for(const d of devices){
-  const card=make("article","jd-card");
-  const header=make("div","jd-head");
+  const card=make("details","jd-card");card.id="jd-device-"+d.id;card.open=expanded.has(d.id)||selectedDevice===d.id||devices.length===1;
+  card.addEventListener("toggle",()=>{if(card.open)expanded.add(d.id);else expanded.delete(d.id);});
+  const header=make("summary","jd-head");
   const group=make("div");
   group.appendChild(make("strong","",d.name));
   group.appendChild(make("small","",d.id));
@@ -39,22 +73,27 @@ function render(){
   if(d.warning)card.appendChild(make("p","jd-warning",d.warning));
   const printers=Array.isArray(d.printers)?d.printers:[];
   if(!printers.length)card.appendChild(make("p","jd-muted","Nenhuma impressora informada."));
-  for(const p of printers){
+  for(const type of ["physical","shared","virtual"]){const subset=printers.filter(p=>printerType(p)===type);if(!subset.length)continue;
+  const section=make("details","jd-printer-group");section.open=type!=="virtual";section.append(make("summary","",({physical:"Filas locais / de rede",shared:"Filas compartilhadas",virtual:"Filas virtuais"})[type]+" ("+subset.length+")"));
+  for(const p of subset){
     const div=make("div","jd-printer");
     div.appendChild(make("strong","",p.name));
     div.appendChild(make("small","",(p.port||"Porta indefinida")+" · "+(p.presence||p.status||"Não verificado")+" · "+(p.jobs||0)+" trabalho(s)"));
-    card.appendChild(div);
-  }
+    section.appendChild(div);
+  }card.append(section);}
   const controls=make("div","jd-actions");
   const allowed=d.remoteEnabled?d.allowedActions||[]:[];
-  if(!allowed.length)controls.appendChild(make("p","jd-muted","Reparos desativados neste PC; habilite somente as ações desejadas no Monitor Windows."));
+  if(!allowed.length){controls.append(make("strong","","Reparos bloqueados neste PC"),make("p","jd-muted","No JFS Monitor: Configurar → Autorização de reparos → Permitir solicitações remotas neste computador e marcar a ação desejada. Aguarde o próximo relatório e clique em Atualizar agora."));}
   else{
    const printer=make("select");option(printer,"","Selecione a impressora");
    printers.forEach(x=>option(printer,x.name,x.name));
    const action=make("select");option(action,"","Selecione o reparo");
    allowed.filter(x=>actionNames[x]).forEach(x=>option(action,x,actionNames[x]));
    const job=make("input");job.type="number";job.min=1;job.placeholder="ID do trabalho (para cancelar)";
-   const submit=make("button","btn btn-soft btn-small","Reparar apenas este PC");
+   const draft=drafts.get(d.id)||{};printer.value=draft.printer||"";action.value=draft.action||"";job.value=draft.job||"";
+   const remember=()=>{drafts.set(d.id,{printer:printer.value,action:action.value,job:job.value});job.hidden=action.value!=="cancel_job";};
+   [printer,action,job].forEach(el=>el.addEventListener("input",remember));remember();
+   const submit=make("button","btn btn-soft btn-small","Executar reparo neste computador");
    submit.disabled=!d.online;
    submit.addEventListener("click",async()=>{
      const a=action.value,p=printer.value,jid=Number(job.value);
@@ -81,6 +120,7 @@ function render(){
   });
   controls.appendChild(revoke);card.appendChild(controls);list.appendChild(card);
  }
+ }
  const box=$("jdEvents");box.replaceChildren();
  for(const e of events.slice(0,40)){
    const item=make("div","jd-event");
@@ -93,6 +133,7 @@ async function pairing(){
  const btn=$("jdPair");btn.disabled=true;
  try{const response=await req("/v2/pairings",{});
   $("jdCode").textContent=response.code;$("jdCodeArea").hidden=false;
+  clearTimeout(pairingTimer);pairingTimer=setTimeout(()=>{$("jdCodeArea").hidden=true;$("jdCode").textContent="";},300000);
   status("Código gerado. Copie e cole no Monitor Windows.","pending");
  }catch(e){status(e.message,"error");}finally{btn.disabled=false;}
 }
@@ -110,7 +151,9 @@ function init(){
    history.replaceState(history.state,"",url.pathname+url.search+url.hash);
  }
  $("jdPair").addEventListener("click",pairing);
- $("jdRefresh").addEventListener("click",()=>refresh(true));
+ $("jdRefresh").addEventListener("click",()=>{status("Atualizando inventário e permissões…","");refresh(true);});
+ $("jdMapMode").addEventListener("click",()=>{$("jdMap").hidden=false;$("jdDevices").hidden=true;$("jdMapMode").setAttribute("aria-pressed","true");$("jdListMode").setAttribute("aria-pressed","false");});
+ $("jdListMode").addEventListener("click",()=>{$("jdMap").hidden=true;$("jdDevices").hidden=false;$("jdMapMode").setAttribute("aria-pressed","false");$("jdListMode").setAttribute("aria-pressed","true");});
  $("jdCopy").addEventListener("click",async()=>{
    try{await navigator.clipboard.writeText($("jdCode").textContent);status("Código copiado.","ok");}
    catch{status("Copie o código manualmente.","error");}

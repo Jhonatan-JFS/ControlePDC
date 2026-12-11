@@ -32,3 +32,24 @@
 #jfsDirect .jd-event span{overflow-wrap:anywhere}
 #jfsDirect .jd-footer{color:#8baabf;font-size:10px;line-height:1.6;margin-top:14px}
 @media(max-width:680px){#jfsDirect{padding:12px}#jfsDirect .jd-event{flex-direction:column;gap:3px}}
+
+#jfsDirect [hidden]{display:none!important}
+#jfsDirect .jd-view-toggle{margin-bottom:8px}
+#jfsDirect .jd-view-toggle button[aria-pressed=true]{background:#15577a;color:#fff;border-color:#56c8e9}
+#jfsDirect .jd-map{display:grid;justify-items:center;gap:24px;background:#091929;border:1px solid #315773;border-radius:14px;padding:20px;overflow:auto;margin:12px 0}
+#jfsDirect .jd-map-hub,#jfsDirect .jd-map-pc{display:grid;gap:5px;text-align:center;border:1px solid #4e91b1;border-radius:12px;background:#15354c;color:#eaf7ff;padding:14px;position:relative;min-width:0}
+#jfsDirect .jd-map-hub small,#jfsDirect .jd-map-pc small,#jfsDirect .jd-map-printer small{font-size:11px;color:#a9cbdb;overflow-wrap:anywhere}
+#jfsDirect .jd-map-branches{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:24px 14px;width:100%;position:relative;padding-top:12px;border-top:1px solid #3b6c89}
+#jfsDirect .jd-map-branch{display:grid;gap:9px;align-content:start;position:relative;min-width:0}
+#jfsDirect .jd-map-branch:before{content:"";position:absolute;top:-13px;height:13px;left:50%;border-left:1px solid #3b6c89}
+#jfsDirect .jd-map-hub:after{content:"";position:absolute;top:100%;left:50%;height:25px;border-left:1px solid #3b6c89}
+#jfsDirect .jd-map-pc{width:100%;cursor:pointer;font:inherit}
+#jfsDirect .jd-map-pc.jd-map-online{border-color:#4aa58a}
+#jfsDirect .jd-map-pc.jd-map-offline{border-color:#b98a54}
+#jfsDirect .jd-map-icon{font-size:24px;color:#72d7eb}
+#jfsDirect .jd-map-printers{display:grid;gap:7px;border-left:1px solid #3b6c89;padding:4px 0 4px 12px;margin-left:12px}
+#jfsDirect .jd-map-printer{display:grid;gap:4px;border:1px solid #3b6c89;border-radius:9px;background:#132c40;padding:9px;overflow-wrap:anywhere}
+#jfsDirect .jd-map-printer.warn{border-color:#b98a54}#jfsDirect .jd-map-printer.error{border-color:#bf6872}
+#jfsDirect summary{cursor:pointer;list-style:revert}
+#jfsDirect .jd-printer-group{margin:10px 0}#jfsDirect .jd-printer-group summary{font-size:12px;font-weight:600;color:#b7def4}
+#jfsDirect details.jd-card:not([open]) .jd-head{margin-bottom:0}
