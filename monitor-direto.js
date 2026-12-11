@@ -16,6 +16,7 @@ async function req(path,body){
 }
 function refresh(force=false){
  if(inFlight||(!force&&(document.hidden||$("monitorPage")?.hidden||$("monitorRedePanel")?.hidden)))return;
+ if(!force&&$("jdDevices")?.contains(document.activeElement)&&["SELECT","INPUT","BUTTON"].includes(document.activeElement.tagName))return;
  inFlight=true;
  Promise.all([req("/v2/devices"),req("/v2/events")]).then(([a,b])=>{
     devices=a.devices||[];events=b.events||[];render();if(!["pending","error"].includes($("jdStatus").dataset.state))status("Central direta conectada","ok");
@@ -55,8 +56,8 @@ function renderMap(){
  map.append(branches);
 }
 function render(){
- const list=$("jdDevices");const sig=JSON.stringify(devices);const changed=sig!==lastDeviceSignature;
- if(changed){lastDeviceSignature=sig;list.replaceChildren();renderMap();}
+ const list=$("jdDevices");const sig=JSON.stringify(devices.map(({updatedAt,...d})=>d));const changed=sig!==lastDeviceSignature;
+ if(changed){lastDeviceSignature=sig;list.replaceChildren();renderMap();
  const active=devices.filter(d=>d.online).length;
  const printers=devices.reduce((n,d)=>n+(d.printers?.length||0),0);
  $("jdSummary").textContent=devices.length+" computador(es) · "+active+" conectado(s) · "+printers+" impressora(s)";
