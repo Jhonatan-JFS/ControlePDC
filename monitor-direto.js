@@ -9,6 +9,8 @@ let hiddenPrinters=new Set(), visibilityReady=false, visibilityUid=null, visibil
 const printerKey=(d,p)=>JSON.stringify([d.id,p.name]);
 const allPrinters=d=>Array.isArray(d.printers)?d.printers:[];
 const visiblePrinters=d=>allPrinters(d).filter(p=>!hiddenPrinters.has(printerKey(d,p)));
+const appVersion=d=>typeof d.appVersion==="string" && /^\d{1,5}\.\d{1,5}\.\d{1,5}$/.test(d.appVersion)?d.appVersion:null;
+const versionLabel=d=>appVersion(d)?"Versão "+appVersion(d):"Versão não informada";
 function renderVisibility(){
  const list=$("jdVisibilityList");if(!list)return;
  list.replaceChildren();
@@ -78,7 +80,7 @@ function renderMap(){
  for(const d of devices){
    const branch=make("div","jd-map-branch");
    const btn=make("button","jd-map-pc "+(d.online?"jd-map-online":"jd-map-offline"));
-   btn.type="button";btn.append(make("span","jd-map-icon","▣"),make("strong","",d.name),make("small","",d.online?"Conectado":"Sem relatório recente"));
+   btn.type="button";btn.append(make("span","jd-map-icon","▣"),make("strong","",d.name),make("small","",(d.online?"Conectado":"Sem relatório recente")+" · "+versionLabel(d)));
    btn.addEventListener("click",()=>{selectedDevice=d.id;expanded.add(d.id);$("jdListMode").click();lastDeviceSignature="";render();const target=document.getElementById("jd-device-"+d.id);if(target){target.open=true;target.scrollIntoView({block:"nearest",behavior:"smooth"});}});
    branch.append(btn);
    const ps=visiblePrinters(d),physical=ps;
@@ -95,7 +97,7 @@ function render(){
  if(changed){lastDeviceSignature=sig;list.replaceChildren();renderMap();
  const active=devices.filter(d=>d.online).length;
  const printers=devices.reduce((n,d)=>n+visiblePrinters(d).length,0);const hidden=devices.reduce((n,d)=>n+allPrinters(d).length-visiblePrinters(d).length,0);renderVisibility();
- $("jdSummary").textContent=devices.length+" computador(es) · "+active+" conectado(s) · "+printers+" impressora(s) visível(is) · "+hidden+" oculta(s)";
+ $("jdSummary").textContent=devices.length+" computador(es) · "+active+" conectado(s) · "+printers+" impressora(s) visível(is) · "+hidden+" oculta(s) · "+devices.filter(d=>appVersion(d)).length+" com versão informada";
  if(!devices.length)list.appendChild(make("p","jd-muted","Nenhum Monitor vinculado. Gere um código para começar."));
  for(const d of devices){
   const card=make("details","jd-card");card.id="jd-device-"+d.id;card.open=expanded.has(d.id)||selectedDevice===d.id||devices.length===1;
@@ -103,7 +105,7 @@ function render(){
   const header=make("summary","jd-head");
   const group=make("div");
   group.appendChild(make("strong","",d.name));
-  group.appendChild(make("small","",d.id));
+  group.appendChild(make("small","",d.id+" · "+versionLabel(d)));
   header.append(group,make("span",d.online?"jd-live":"jd-idle",d.online?"Conectado":"Sem relatório recente"));
   card.appendChild(header);
   if(d.warning)card.appendChild(make("p","jd-warning",d.warning));
