@@ -1,3 +1,4 @@
+import { initAccountLifecycle } from "../account-lifecycle.js?v=1";
 
 import {initializeApp} from "https://www.gstatic.com/firebasejs/13.1.0/firebase-app.js";
 import {getAuth,onAuthStateChanged,GoogleAuthProvider,signInWithPopup} from "https://www.gstatic.com/firebasejs/13.1.0/firebase-auth.js";
@@ -10,6 +11,7 @@ const app=initializeApp({
   messagingSenderId: "688367436553",
   appId: "1:688367436553:web:3ce7393d508b10010f09d8"
 }),auth=getAuth(app),db=getFirestore(app);
+initAccountLifecycle(app, auth);
 
 const $=id=>document.getElementById(id), f=$("medForm"), field=$("medFields"), result=$("medResult");
 const cap=5*1024*1024, chunk=400*1024;

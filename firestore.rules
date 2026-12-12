@@ -1,8 +1,14 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    match /users/{userId}/{document=**} {
-      allow read, write: if request.auth != null && request.auth.uid == userId;
+    function lifecycleAllows(uid) {
+      let path = /databases/$(database)/documents/_pdcAccountLifecycle/$(uid);
+      return !exists(path) || !(get(path).data.state in ['deleting', 'deleted']);
     }
+    match /users/{userId}/{document=**} {
+      allow read, write: if request.auth != null && request.auth.uid == userId && lifecycleAllows(userId);
+    }
+    // Metadata and audit are deliberately server-only.
+    match /_pdcAccountLifecycle/{document=**} { allow read, write: if false; }
   }
 }
