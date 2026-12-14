@@ -29,7 +29,7 @@ function update(){
 }
 document.addEventListener("click",e=>{const el=e.target.closest("[data-central-go]");if(el)go(el.dataset.centralGo);});
 $("centralModuleSettings").addEventListener("change",e=>{const key=e.target.dataset.centralModule;if(!Object.hasOwn(values,key)||!settingsLoaded)return;values={...values,[key]:e.target.checked};update();window.CentralWorkspace.settingsStatus("Salvando preferências…");window.dispatchEvent(new CustomEvent("central-settings-change",{detail:{...values}}));});
-window.CentralWorkspace={pageChanged(next){current=next;expand(false);if(next==="monitor")renderReport();},setAccount(uid){account=uid;settingsLoaded=false;values={...defaults};update();reportResult=null;renderReport();},applySettings(remote){if(!account)return;values={...defaults};for(const key of Object.keys(defaults))if(typeof remote[key]==="boolean")values[key]=remote[key];settingsLoaded=true;update();this.settingsStatus("Preferências sincronizadas.");},settingsStatus(msg,error=false){$("centralSettingsStatus").textContent=msg;$("centralSettingsStatus").classList.toggle("error",error);}};
+window.CentralWorkspace={pageChanged(next){current=next;expand(false);if(next==="monitor")renderReport();},setAccount(uid){pdcAccount(uid);account=uid;settingsLoaded=false;values={...defaults};update();reportResult=null;renderReport();},applySettings(remote){if(!account)return;values={...defaults};for(const key of Object.keys(defaults))if(typeof remote[key]==="boolean")values[key]=remote[key];settingsLoaded=true;update();this.settingsStatus("Preferências sincronizadas.");},settingsStatus(msg,error=false){$("centralSettingsStatus").textContent=msg;$("centralSettingsStatus").classList.toggle("error",error);}};
 const kinds={preco:"Alterações de preços",produto:"Produtos novos",validade_abaixou:"Validades — Colocação",validade_retornou:"Validades — Retirada"};
 const today=()=>{const d=new Date(),pad=n=>String(n).padStart(2,"0");return d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate());};
 let category="preco",type="all",from=today(),fromTime="00:00",reportResult=null,busy=false,configOpen=false,notice="",error=false;
@@ -52,29 +52,94 @@ function sourceInfo(){
  }
  return {src,map};
 }
+
+/* PDC Operacional — ponte local, somente importação de relatórios. */
+const pdcLocalBase="http://127.0.0.1:47639/v1";
+let pdcToken="",pdcOwner=null,pdcState=null,pdcNotice="",pdcError=false,pdcWorking=false,pdcEpoch=0;
+const pdcStorage="pdc-operacional-local-v1";
+function pdcSave(){try{if(pdcToken&&pdcOwner)sessionStorage.setItem(pdcStorage,JSON.stringify({uid:pdcOwner,token:pdcToken}));else sessionStorage.removeItem(pdcStorage);}catch{}}
+function pdcAccount(uid){
+ if(uid===pdcOwner)return;
+ const previous=pdcToken;const previousOwner=pdcOwner;pdcEpoch++;pdcOwner=uid;pdcToken="";pdcState=null;pdcWorking=false;pdcNotice="";pdcError=false;
+ if(previous&&previousOwner){pdcSave();pdcRequest("/disconnect",{},previous).catch(()=>{});}
+ else if(uid){try{const v=JSON.parse(sessionStorage.getItem(pdcStorage)||"null");if(v?.uid===uid&&/^[a-f0-9]{64}$/.test(v.token))pdcToken=v.token;else pdcSave();}catch{}}
+ if(!uid)pdcSave();
+}
+async function pdcRequest(path,body,token=pdcToken){
+ const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),7000);
+ try{
+  const headers={};if(token)headers.Authorization="Bearer "+token;if(body!==undefined)headers["Content-Type"]="application/json";
+  const res=await fetch(pdcLocalBase+path,{method:body===undefined?"GET":"POST",headers,body:body===undefined?undefined:JSON.stringify(body),cache:"no-store",credentials:"omit",redirect:"error",signal:controller.signal,targetAddressSpace:"loopback"});
+  const v=await res.json();if(!res.ok){const e=new Error(v.error||"Falha na conexão.");e.status=res.status;throw e;}return v;
+ }finally{clearTimeout(timer);}
+}
+function pdcMarkup(){
+ return '<div class="central-report-actions" style="margin-top:12px;align-items:center"><strong>PDC Operacional:</strong> <span id="pdcLocalState" role="status"></span> <label id="pdcLocalCodeLabel">Código <input id="pdcLocalCode" inputmode="numeric" maxlength="6" pattern="[0-9]{6}" autocomplete="off" size="6" placeholder="000000"></label><button type="button" id="pdcLocalPair" class="btn btn-soft">Conectar programa</button><button type="button" id="pdcLocalSend" class="btn btn-primary" disabled>Enviar ao programa</button><button type="button" id="pdcLocalDisconnect" class="btn btn-ghost" hidden>Desconectar</button></div><p id="pdcLocalMessage" role="status"></p><p id="pdcLocalProgress"></p><p class="central-time-note">No mesmo computador, abra o PDC Operacional 0.9.3, clique em Conectar site e informe o código aqui. O envio apenas carrega a fila; a impressão é iniciada no aplicativo.</p>';
+}
+function pdcDraw(){
+ const st=$("pdcLocalState");if(!st)return;
+ st.textContent=pdcToken?(pdcState?"Conectado":"Reconectando / indisponível"):"Desconectado";
+ $("pdcLocalCodeLabel").hidden=!!pdcToken;$("pdcLocalPair").hidden=!!pdcToken;$("pdcLocalDisconnect").hidden=!pdcToken;
+ $("pdcLocalPair").disabled=!pdcOwner||pdcWorking;$("pdcLocalDisconnect").disabled=pdcWorking;
+ $("pdcLocalSend").disabled=!pdcOwner||!pdcToken||!pdcState?.canReceive||!reportResult||busy||pdcWorking;
+ $("pdcLocalMessage").textContent=pdcNotice;$("pdcLocalMessage").classList.toggle("error",pdcError);
+ $("pdcLocalProgress").textContent=pdcState?"Fila: "+pdcState.total+" | Consultados: "+pdcState.consulted+" | Enviados: "+pdcState.sent+" | Incertos: "+pdcState.uncertain+" — "+pdcState.message:"";
+}
+function pdcMessage(e){pdcNotice=e?.status?e.message:"Não foi possível acessar o programa. Abra o aplicativo e permita o acesso a aplicativos neste dispositivo/rede local no navegador. Confira a fila antes de reenviar.";pdcError=true;}
+async function pdcPoll(){
+ if(!pdcToken||!pdcOwner||pdcWorking)return;
+ const epoch=pdcEpoch,token=pdcToken;
+ try{const st=await pdcRequest("/status",undefined,token);if(epoch!==pdcEpoch||token!==pdcToken)return;pdcState=st;if(pdcError&&!pdcNotice.startsWith("Programa ocupado")){pdcNotice="";pdcError=false;}}
+ catch(e){if(epoch!==pdcEpoch||token!==pdcToken)return;pdcState=null;if(e.status===401){pdcToken="";pdcSave();pdcEpoch++;}pdcMessage(e);}
+ pdcDraw();
+}
+async function pdcAction(id){
+ if(!pdcOwner||pdcWorking)return;
+ const epoch=pdcEpoch;
+ pdcWorking=true;pdcDraw();
+ try{
+  if(id==="pdcLocalPair"){
+   const code=$("pdcLocalCode").value.trim();if(!/^\d{6}$/.test(code))throw Object.assign(new Error("Informe o código de seis dígitos do programa."),{status:400});
+   const res=await pdcRequest("/pair",{code},"");if(epoch!==pdcEpoch)return;
+   if(!/^[a-f0-9]{64}$/.test(res.token))throw new Error("Resposta inválida.");
+   pdcToken=res.token;pdcSave();pdcNotice="Pareamento concluído.";pdcError=false;
+  }else if(id==="pdcLocalSend"){
+   if(!pdcState?.canReceive||!reportResult||busy)return;
+   const text=reportResult.text;const res=await pdcRequest("/report",{text});if(epoch!==pdcEpoch)return;
+   pdcNotice=res.received+" CI(s) recebidos. Confira a fila no programa e inicie a impressão quando desejar.";pdcError=false;pdcState=null;
+  }else if(id==="pdcLocalDisconnect"){
+   try{await pdcRequest("/disconnect",{});}finally{if(epoch===pdcEpoch){pdcToken="";pdcState=null;pdcSave();}}
+   if(epoch!==pdcEpoch)return;pdcNotice="Conexão encerrada.";pdcError=false;
+  }
+ }catch(e){if(epoch===pdcEpoch){if(e.status===401&&id!=="pdcLocalPair"){pdcToken="";pdcState=null;pdcSave();}pdcMessage(e);}}
+ finally{if(epoch===pdcEpoch){pdcWorking=false;pdcDraw();pdcPoll();}}
+}
+setInterval(pdcPoll,4000);
+
 function renderReport(){
  const mount=$("centralReportMount");if(!mount)return;
  const {src,map}=sourceInfo(),chosen=requestedKinds(),keys=[...new Set(chosen.flatMap(k=>map[k]))],ready=chosen.every(k=>map[k].length);
  mount.innerHTML='<section class="central-report"><h3>Gerar relatório atualizado</h3><p>Escolha a categoria, a data e o horário inicial. A consulta ao Telegram é automática, até o momento atual.</p><div class="central-report-fields"><label>Categoria<select id="centralReportCategory"><option value="preco">Alterações de preços</option><option value="produto">Produtos novos</option><option value="validade">Validades</option></select></label><label>Tipo<select id="centralReportType">'+types().map(([v,n])=>'<option value="'+v+'">'+esc(n)+'</option>').join("")+'</select></label><label>Data inicial<input id="centralReportFrom" type="date" max="'+today()+'" value="'+esc(from)+'" required></label><label>Horário inicial<input id="centralReportTime" type="time" step="60" value="'+esc(fromTime)+'" required></label></div><p class="central-time-note">Horário local do dispositivo. Use 00:00 para consultar o dia inteiro.</p>'+
  '<p>'+(ready?"Origens: "+keys.map(k=>esc(src.find(s=>s.key===k)?.name)).join(" · "):"Configure as origens desta categoria uma única vez.")+'</p>'+
  '<div class="central-report-actions"><button class="btn btn-primary" id="centralGenerate"'+(busy||!ready?' disabled':'')+'>Gerar relatório</button><button class="btn btn-soft" id="centralCopy"'+(!reportResult||busy?' disabled':'')+'>Copiar relatório</button><button class="btn btn-soft" id="centralDownload"'+(!reportResult||busy?' disabled':'')+'>Baixar TXT</button></div>'+
- '<p id="centralReportStatus" role="status" class="'+(error?'error':'')+'">'+esc(notice)+'</p>'+(reportResult?'<pre>'+esc(reportResult.text)+'</pre>':'')+
+ pdcMarkup()+'<p id="centralReportStatus" role="status" class="'+(error?'error':'')+'">'+esc(notice)+'</p>'+(reportResult?'<pre>'+esc(reportResult.text)+'</pre>':'')+
  '<details id="centralReportConfig"'+(configOpen?' open':'')+'><summary>Configurar origens dos relatórios</summary><p>Use os grupos e tópicos já cadastrados no monitoramento. Cada categoria possui seus próprios vínculos.</p>'+
  (src.length?Object.entries(kinds).map(([kind,label])=>'<fieldset><legend>'+esc(label)+'</legend>'+src.filter(s=>kind.startsWith("validade_")?s.validity===kind:!s.validity&&!window.TelegramValidity?.isGroup(s.group.name)).map(s=>'<label><input type="checkbox" data-report-kind="'+kind+'" value="'+esc(s.key)+'"'+(map[kind].includes(s.key)?' checked':'')+(busy?' disabled':'')+'> '+esc(s.name)+'</label>').join("")+'</fieldset>').join("")+'<button class="btn btn-soft" id="centralSaveSources"'+(busy?' disabled':'')+'>Salvar vínculos</button>':'<p>Nenhum grupo ou tópico cadastrado. Abra a seção avançada e selecione as origens uma vez.</p>')+'</details></section>';
  $("centralReportCategory").value=category;$("centralReportType").value=type;
  for(const id of ["centralReportCategory","centralReportType","centralReportFrom","centralReportTime"])$(id).disabled=busy;
- $("centralReportConfig").addEventListener("toggle",e=>{configOpen=e.target.open;});
+ $("centralReportConfig").addEventListener("toggle",e=>{configOpen=e.target.open;});pdcDraw();
 }
 function status(text,isError=false){notice=text;error=isError;const el=$("centralReportStatus");if(el){el.textContent=text;el.classList.toggle("error",error);}}
 $("centralReportMount").addEventListener("change",e=>{
  if(e.target.id==="centralReportCategory"){category=e.target.value;type="all";}
  else if(e.target.id==="centralReportType")type=e.target.value;
- else if(e.target.id==="centralReportFrom"||e.target.id==="centralReportTime"){from=$("centralReportFrom").value;fromTime=$("centralReportTime").value;reportResult=null;notice="";error=false;status("");$("centralCopy").disabled=true;$("centralDownload").disabled=true;$("centralReportMount").querySelector(".central-report pre")?.remove();return;}
+ else if(e.target.id==="centralReportFrom"||e.target.id==="centralReportTime"){from=$("centralReportFrom").value;fromTime=$("centralReportTime").value;reportResult=null;notice="";error=false;status("");$("centralCopy").disabled=true;$("centralDownload").disabled=true;pdcDraw();$("centralReportMount").querySelector(".central-report pre")?.remove();return;}
  else return;
  reportResult=null;notice="";error=false;renderReport();
 });
 $("centralReportMount").addEventListener("click",async e=>{
  const id=e.target.closest("button")?.id;
+ if(["pdcLocalPair","pdcLocalSend","pdcLocalDisconnect"].includes(id)){await pdcAction(id);return;}
  if(id==="centralSaveSources"){
   const mapping={};for(const kind of Object.keys(kinds))mapping[kind]=[...$("centralReportMount").querySelectorAll('[data-report-kind="'+kind+'"]:checked')].map(x=>x.value);
   try{window.TelegramConnector.setReportSources(mapping);reportResult=null;status("Vínculos salvos. A sincronização com a conta Google segue o estado da conexão.");renderReport();}catch(err){status(err.message,true);}return;
