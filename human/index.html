@@ -1788,7 +1788,9 @@ function cloudSame(a,b){return !!a&&!!b&&a.rev===b.rev&&a.hash===b.hash}
 function cloudDecision(remote,base,hash,meaningful){
  if(!remote)return base?'conflict':meaningful?'push':'empty';
  if(remote.hash===hash)return 'same';
- if(!base)return meaningful?'conflict':'pull';
+ // Never automatically publish an empty local cache over an existing cloud version.
+ if(!meaningful)return !base||hash===base.hash?'pull':'conflict';
+ if(!base)return 'conflict';
  if(hash===base.hash)return 'pull';
  if(cloudSame(remote,base))return 'push';
  return 'conflict'
@@ -1829,7 +1831,7 @@ async function startJfsCloud(app,user){
   if(running||!alive()||!window.jfsCloudIdle())return;
   if(!confirm(which==='remote'?'Usar a versão da nuvem neste dispositivo? Exporte o backup local antes.':'Substituir a versão da nuvem pelos dados deste dispositivo? Confira o backup e os cadastros antes de confirmar.'))return;
   if(which==='local'&&prompt('Digite SUBSTITUIR para confirmar a substituição da cópia na nuvem.')!=='SUBSTITUIR')return;
-  await tick(which)
+  await tick(which,info.manifest)
  };
  try{fs=await import('https://www.gstatic.com/firebasejs/13.1.0/firebase-firestore.js');db=fs.getFirestore(app);head=fs.doc(db,'users',user.uid,'jfsHumanSync','current')}catch(e){status('error','Sincronização indisponível. Dados locais mantidos. '+(e.code||e.message));return}
  const part=i=>fs.doc(head,'parts',String(i));
@@ -1858,13 +1860,14 @@ async function startJfsCloud(app,user){
   });
   if(!alive())return;remote=m;remoteKnown=true;remember(m);status('synced','Sincronizado — alterações salvas na nuvem.'+metaError,m)
  }
- async function tick(force=''){
+ async function tick(force='',confirmed=null){
   if(!alive())return;if(running){queued=true;return}if(!window.jfsCloudIdle()){if(force)status('pending','Finalize a edição antes de sincronizar.');return}
   if(!navigator.onLine){status('offline','Offline — dados mantidos neste dispositivo.');return}if(!force&&Date.now()<nextTry)return;
   running=true;queued=false;
   try{
    let raw=window.jfsCloudRead(),hash=await currentHash(raw);
    if(!remoteKnown||force)await refresh();
+   if(force==='local'&&(remote?!cloudSame(remote,confirmed):!!confirmed)){status('conflict','A versão na nuvem mudou após a confirmação. Revise e confirme novamente.');return}
    if(!alive()||!window.jfsCloudIdle()||window.jfsCloudRead()!==raw){queued=true;return}
    let decision=force==='local'?'push':force==='remote'?(remote?'pull':'missing'):cloudDecision(remote,base,hash,cloudMeaningful(raw));
    if(decision==='same'){if(!cloudSame(remote,base))remember(remote);status('synced','Sincronizado — dados atualizados.'+metaError);return}
@@ -1877,7 +1880,7 @@ async function startJfsCloud(app,user){
   }catch(e){remoteKnown=false;nextTry=Date.now()+15000;status(e.jfsConflict?'conflict':'error',e.jfsConflict?'Outra versão foi salva. Dados locais preservados; sincronize novamente.':'Sincronização pendente — dados locais mantidos. '+(e.code==='permission-denied'?'Acesso ao Firestore negado. Verifique as regras publicadas.':e.message||e.code))}
   finally{running=false;if(queued)schedule(400)}
  }
- fs.onSnapshot(head,{includeMetadataChanges:true},snap=>{if(!alive()||snap.metadata.fromCache||snap.metadata.hasPendingWrites)return;try{remote=cloudManifest(snap);remoteKnown=true;schedule(150)}catch(e){remoteKnown=false;status('error',e.message)}},e=>{remoteKnown=false;status('error','Acesso à nuvem indisponível. Dados locais mantidos. '+(e.code||e.message))});
+ fs.onSnapshot(head,{includeMetadataChanges:true},snap=>{if(!alive()||snap.metadata.fromCache||snap.metadata.hasPendingWrites)return;try{let m=cloudManifest(snap);if(remoteKnown&&remote&&m&&m.rev<remote.rev)return;remote=m;remoteKnown=true;schedule(150)}catch(e){remoteKnown=false;status('error',e.message)}},e=>{remoteKnown=false;status('error','Acesso à nuvem indisponível. Dados locais mantidos. '+(e.code||e.message))});
  window.addEventListener('online',()=>{nextTry=0;remoteKnown=false;schedule(0)});window.addEventListener('offline',()=>status('offline','Offline — dados mantidos neste dispositivo.'));window.addEventListener('focus',()=>schedule(0));window.addEventListener('storage',e=>{if(e.key===key)schedule(0)});
  setInterval(()=>{if(alive())tick()},4000);schedule(0)
 }
