@@ -109,5 +109,55 @@ function validate(){if(!items.length)return "Adicione ao menos um elemento.";for
 async function exportSvg(){const err=validate();if(err)return message(err);const snapshot=svg(false),fonts=usedWebFonts();message("Preparando fontes do SVG…");const {css,missing}=await prepareFonts(fonts);if(missing.length)return message("Não foi possível incorporar: "+missing.join(", ")+". Conecte-se à internet ou escolha fontes locais.");const content=snapshot.replace(/(<svg[^>]*>)/,(_m,tag)=>tag+(css?"<defs><style>"+esc(css)+"</style></defs>":""));const url=URL.createObjectURL(new Blob([content],{type:"image/svg+xml"}));const a=document.createElement("a");a.href=url;a.download="etiqueta-personalizada.svg";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);message("SVG gerado.");}
 async function print(){const err=validate();if(err)return message(err);const snapshot=svg(false),fonts=usedWebFonts(),width=W,height=H,images=items.filter(i=>i.kind==="image").map(i=>i.src);message("Preparando fontes para impressão…");const {css,missing}=await prepareFonts(fonts);if(missing.length)return message("Não foi possível carregar: "+missing.join(", ")+". Conecte-se à internet ou escolha fontes locais.");const qty=clamp(Math.floor(num($("pcQty").value,1)),1,200);$("pcQty").value=qty;const f=document.createElement("iframe");f.title="Impressão personalizada";f.style.cssText="position:fixed;width:1px;height:1px;left:-10000px;top:0;border:0";document.body.append(f);try{const d=f.contentDocument;d.open();d.write(`<!doctype html><html><head><meta charset="utf-8"><style>${css}\n@page{size:${width}mm ${height}mm;margin:0}*{box-sizing:border-box}html,body{margin:0;padding:0}.sheet{width:${width}mm;height:${height}mm;overflow:hidden;break-after:page;page-break-after:always}.sheet:last-child{break-after:auto;page-break-after:auto}.sheet svg{display:block;width:100%;height:100%}body{print-color-adjust:exact;-webkit-print-color-adjust:exact}</style></head><body>${Array.from({length:qty},()=>`<div class="sheet">${snapshot}</div>`).join("")}</body></html>`);d.close();await Promise.all(images.map(async src=>{const im=new f.contentWindow.Image();im.src=src;await im.decode();}));await Promise.all(fonts.flatMap(name=>webFonts[name].split(";").map(weight=>f.contentDocument.fonts.load(weight+" 16px "+JSON.stringify(name),"Aa Bb Çç Ãã 123 R$"))));await f.contentDocument.fonts.ready;await new Promise(resolve=>setTimeout(resolve,150));const win=f.contentWindow;win.addEventListener("afterprint",()=>f.remove(),{once:true});win.focus();win.print();message("Confira o papel e a escala de 100% na janela de impressão.");}catch(e){f.remove();message("Não foi possível abrir a impressão.");}}
 panel.addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;if(b.dataset.pcGap!==undefined){setGap(b.dataset.pcGap);return;}if(b.dataset.pcSide!==undefined){selectSide(Number(b.dataset.pcSide));return;}const kind=b.dataset.pcAdd;if(kind){if(kind==="image")$("pcImage").click();else if(items.length<60)add(kind);else message("Limite de 60 elementos.");return;}if(b.dataset.pcSelect){selected=Number(b.dataset.pcSelect);refresh();return;}const act=b.dataset.pcAct,i=current();if(act==="clear"){if(confirm(doubleMode?"Limpar somente o lado selecionado?":"Limpar o desenho personalizado?")){items=doubleMode?items.filter(i=>i.side!==activeSide):[];selected=null;refresh();message("");}return;}if(act==="export")return exportSvg();if(act==="print")return print();if(!i)return;if(act==="delete"){items=items.filter(a=>a!==i);selected=null;}if(act==="copy"&&items.length<60){const copy={...i,id:++seq,x:i.x+1,y:i.y+1};normalize(copy);items.push(copy);selected=copy.id;}if(act==="front")items=[...items.filter(a=>a!==i),i];if(act==="back")items=[i,...items.filter(a=>a!==i)];refresh();});
-refresh();
+
+// Editor workspace enhancements — independent of standard printing.
+const toolbar=document.createElement("div");toolbar.className="pc-workbar";
+toolbar.innerHTML='<div><strong>Estúdio de etiquetas</strong><small> Criação e biblioteca de modelos</small></div><div class="pc-actions"><button class="btn btn-soft" data-work="new">Novo</button><button class="btn btn-soft" data-work="undo">Desfazer</button><button class="btn btn-soft" data-work="redo">Refazer</button><button class="btn btn-primary" data-work="save">Salvar modelo</button></div><div class="pc-actions"><select id="pcLibrary" aria-label="Modelos salvos"></select><button class="btn btn-soft" data-work="open">Abrir</button><button class="btn btn-ghost" data-work="remove">Excluir modelo</button><button class="btn btn-soft" data-work="duplicate">Duplicar modelo</button></div>';
+panel.prepend(toolbar);
+style.textContent+=`
+#pcEditor .pc-workbar{border:1px solid #40586f;background:#131e2a;border-radius:12px;padding:14px;margin-bottom:12px}
+#pcEditor .pc-workbar small{display:block;color:#a9bacb;margin-top:4px}
+#pcEditor .pc-workbar select{flex:1;min-width:140px;width:auto}
+#pcEditor .pc-grid{grid-template-columns:minmax(160px,210px) minmax(0,1fr) minmax(210px,250px)}
+#pcEditor .pc-canvas{min-height:280px;overflow:auto;background-color:#0c141e;background-image:linear-gradient(#ffffff09 1px,transparent 1px),linear-gradient(90deg,#ffffff09 1px,transparent 1px);background-size:16px 16px}
+#pcEditor .pc-canvas svg{box-shadow:0 8px 24px #0008;flex-shrink:0}
+#pcEditor .pc-tools button.btn{min-height:38px}
+#pcEditor .pc-viewbar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:10px}
+#pcEditor .pc-viewbar input{width:110px}
+@media(max-width:1050px){#pcEditor .pc-grid{grid-template-columns:minmax(160px,210px) minmax(0,1fr)}}
+@media(max-width:650px){#pcEditor .pc-grid{grid-template-columns:minmax(0,1fr)}#pcEditor .pc-canvas{min-height:160px}}
+`;
+const preset=$("pcPreset");
+for(const [w,h] of [[80,30],[35,35],[40,40],[50,50],[65,65],[70,70]]){const o=new Option((w===80?"Gôndola térmica":"Etiqueta")+" "+w+" × "+h+" mm",w+","+h);preset.insertBefore(o,preset.lastElementChild);}
+const viewbar=document.createElement("div");viewbar.className="pc-viewbar";viewbar.innerHTML='<label>Zoom <input id="pcZoom" type="range" min="50" max="200" value="100"></label><output id="pcZoomOut">100%</output><button type="button" class="btn btn-soft" data-work="mirror">Espelhar para outro lado</button><button type="button" class="btn btn-soft" data-work="center">Centralizar elemento</button>';holder.before(viewbar);
+let zoom=100;
+const originalCanvas=canvas;canvas=function(){originalCanvas();const el=holder.querySelector("svg");if(el){el.style.width=zoom+"%";el.style.maxWidth="none";el.style.maxHeight="none";} };
+$("pcZoom").addEventListener("input",e=>{zoom=Number(e.target.value);$("pcZoomOut").textContent=zoom+"%";canvas();});
+const storageKey="pdc-custom-label-library-v1";
+let library=[];try{const v=JSON.parse(localStorage.getItem(storageKey)||"[]");if(Array.isArray(v))library=v;}catch{}
+const clone=v=>JSON.parse(JSON.stringify(v));
+function snapshot(){return clone({W,H,items,selected,seq,doubleMode,doubleGap,activeSide,normalDraft,doubleDraft});}
+function restore(d){({W,H,items,selected,seq,doubleMode,doubleGap,activeSide,normalDraft,doubleDraft}=clone(d));$("pcW").value=W;$("pcH").value=H;const v=W+","+H;preset.value=doubleMode?"double":[...preset.options].some(o=>o.value===v)?v:"custom";refresh();for(const i of items)if(i.font)loadFont(i.font).then(canvas).catch(()=>{});}
+function listLibrary(id){const sel=$("pcLibrary");sel.replaceChildren(new Option("Selecionar modelo salvo…",""));for(const m of library)sel.add(new Option(m.name+" · "+m.data.W+" × "+m.data.H+" mm",m.id));sel.value=id||"";}
+function persist(next,id){try{localStorage.setItem(storageKey,JSON.stringify(next));library=next;listLibrary(id);return true;}catch{message("Não foi possível salvar: armazenamento local indisponível ou cheio.");return false;}}
+let history=[snapshot()],future=[],opened="";
+function checkpoint(){const d=snapshot();if(JSON.stringify(d)!==JSON.stringify(history[history.length-1])){history.push(d);if(history.length>40)history.shift();future=[];}}
+panel.addEventListener("change",()=>checkpoint());
+panel.addEventListener("click",e=>{if(e.target.closest("[data-pc-add],[data-pc-act]"))checkpoint();});
+holder.addEventListener("pointerup",checkpoint);holder.addEventListener("pointercancel",checkpoint);
+$("pcImage").addEventListener("change",()=>{});
+const originalAdd=add;add=function(...args){originalAdd(...args);checkpoint();};
+const originalResize=resize;resize=function(){originalResize();const v=W+","+H;if([...preset.options].some(o=>o.value===v))preset.value=v;};
+function makeNew(){restore({W:80,H:30,items:[],selected:null,seq:0,doubleMode:false,doubleGap:0,activeSide:0,normalDraft:null,doubleDraft:[]});opened="";listLibrary();checkpoint();}
+panel.addEventListener("click",e=>{const b=e.target.closest("[data-work]");if(!b)return;const a=b.dataset.work,id=$("pcLibrary").value,m=library.find(x=>x.id===id);
+if(a==="undo"){checkpoint();if(history.length>1){future.push(history.pop());restore(history[history.length-1]);}return;}
+if(a==="redo"){if(future.length){const d=future.pop();history.push(d);restore(d);}return;}
+if(a==="new"){if(!items.length||confirm("Criar um novo desenho? Salve o atual antes de continuar."))makeNew();return;}
+if(a==="open"){if(!m)return message("Selecione um modelo.");if(items.length&&!confirm("Abrir o modelo e substituir o desenho atual?"))return;restore(m.data);opened=m.id;checkpoint();message("Modelo aberto.");return;}
+if(a==="save"||a==="duplicate"){const existing=library.find(x=>x.id===opened);const name=prompt("Nome do modelo",a==="duplicate"?(existing?.name||"Modelo")+" — cópia":existing?.name||"");if(!name?.trim())return;const key=a==="save"&&existing?existing.id:crypto.randomUUID?.()||String(Date.now());const record={id:key,name:name.trim(),data:snapshot()};if(persist([...library.filter(x=>x.id!==key),record],key)){opened=key;message("Modelo salvo neste navegador.");}return;}
+if(a==="remove"){if(m&&confirm("Excluir "+m.name+"?")){if(persist(library.filter(x=>x.id!==id),"")){if(opened===id)opened="";message("Modelo excluído.");}}return;}
+if(a==="center"){const i=current();if(i){i.x=(sideWidth()-i.w)/2;i.y=(H-i.h)/2;normalize(i);refresh();checkpoint();}return;}
+if(a==="mirror"){if(!doubleMode)return message("Selecione o formato etiqueta dupla.");const source=items.filter(i=>i.side===activeSide);if(!source.length)return message("O lado atual está vazio.");const target=1-activeSide;if(items.some(i=>i.side===target)&&!confirm("Substituir os elementos do outro lado?"))return;items=[...source,...source.map(i=>({...clone(i),id:++seq,side:target}))];refresh();checkpoint();message("Modelo copiado para o outro lado.");}
+});
+listLibrary();refresh();
 })();
