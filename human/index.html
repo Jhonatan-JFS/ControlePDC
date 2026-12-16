@@ -2163,13 +2163,13 @@ function ou23Data(s,l,d=today()){
  const loc=opLoc(s,l),names=cadNames(s,l,'sector');
  const people=s.employees.filter(e=>(!e.admission||e.admission<=d)&&!departure(s,e.id,d)).map(e=>assignmentAt(e,d,s)).filter(e=>e.store===l);
  const sectors=names.map((name,i)=>({name,i,rule:orgSector(s,l,name)}));
- const areas=loc.mode==='disabled'?['']:loc.floors.slice();
+ const areas=loc.mode==='disabled'?[...loc.floors,'']:loc.floors.slice();
  if(loc.mode!=='disabled'&&people.some(e=>opFloor(s,e,d)==='@general'))areas.push('@general');
  if(loc.mode!=='disabled'&&people.some(e=>!opFloor(s,e,d)||!['@general',...loc.floors].includes(opFloor(s,e,d))))areas.push('');
- const teamFloor=e=>{let f=opFloor(s,e,d);return areas.includes(f)?f:''};
+ const teamFloor=e=>{if(loc.mode==='disabled')return '';let f=opFloor(s,e,d);return areas.includes(f)?f:''};
  const rows=areas.map(f=>{
   const es=people.filter(e=>teamFloor(e)===f);
-  return {f,people:es,sectors:sectors.filter(x=>(f&&f!=='@general'&&x.rule.floors.includes(f))||es.some(e=>e.sector===x.name)||(loc.mode==='disabled'&&!f)).map(x=>({...x,people:es.filter(e=>e.sector===x.name)}))};
+  return {f,people:es,sectors:sectors.filter(x=>(f&&f!=='@general'&&x.rule.floors.includes(f))||es.some(e=>e.sector===x.name)||(loc.mode==='disabled'&&!f&&!x.rule.floors.length)).map(x=>({...x,people:es.filter(e=>e.sector===x.name)}))};
  });
  const free=loc.mode==='disabled'?[]:sectors.filter(x=>!x.rule.floors.length);
  return {loc,people,sectors,rows,free};
@@ -2225,6 +2225,7 @@ orgPage=function(){
  return h+'</section>'+ou23Advanced(S,l,data);
 };
 // Keep new weekly coverage references consistent with existing rename and removal protection.
+const ou23FloorUpdate=floorUpdate;floorUpdate=function(s,l,action,name,index=-1){if(action==='mode'&&name==='disabled'&&wc21List(s).some(r=>r.store===l&&r.floor))throw Error('Ajuste as prioridades semanais por andar antes de desativar o controle.');return ou23FloorUpdate(s,l,action,name,index)};
 const ou23FloorUsed=floorUsed;floorUsed=function(s,l,f){return ou23FloorUsed(s,l,f)||wc21List(s).some(r=>r.store===l&&r.floor===f)||Object.values(s.schedules||{}).some(sch=>wc21List(sch.snapshot||{}).some(r=>r.store===l&&r.floor===f))};
 const ou23CadRename=cadRename;cadRename=function(s,l,k,old,name){let v=ou23CadRename(s,l,k,old,name);for(let ctx of [v,...Object.values(v.schedules||{}).map(sch=>sch.snapshot).filter(Boolean)])for(let r of wc21List(ctx))if(r.store===l&&r[k]===old)r[k]=name.trim();validate(v);return v};
 const ou23Archive=cadArchiveName;cadArchiveName=function(k,i){let n=cadNames(S,opStore,k)[i];if(wc21List(S).some(r=>r.store===opStore&&r[k]===n)){msg('Cadastro vinculado à prioridade semanal. Ajuste a regra antes de ocultar.',true);return}return ou23Archive(k,i)};
