@@ -2694,7 +2694,7 @@ function th28On(p,t){return p.start<=t&&t<p.end&&!(p.mealStart<=t&&t<p.mealEnd)&
 function th28Context(s,l,d,people,ts,rules){
  let a=Math.min(...ts.map(t=>th28Min(t.start)),...rules.map(r=>th28Min(r.start))),b=Math.max(...ts.map(t=>th28Min(t.end)),...rules.map(r=>th28Min(r.end)));
  let times=Array.from({length:(b-a)/15},(_,i)=>a+i*15),groups=people.map(e=>JSON.stringify([e.sector,e.role,e.sector===su24Unassigned?'':opFloor(s,e,d)])),uniqueGroups=[...new Set(groups)],indices=uniqueGroups.map(g=>groups.map((x,i)=>x===g?i:-1).filter(i=>i>=0));
- let physical=rules.filter(r=>r.sector||r.floor).map(r=>({...r,store:l,minimum:r.min,ideal:r.min,role:r.role||'',floor:r.floor||''}));
+ let physical=rules.filter(r=>r.sector||r.floor||r.role).map(r=>({...r,store:l,minimum:r.min,ideal:r.min,role:r.role||'',floor:r.floor||''}));
  let ctx={...s,coverage:physical},rows=physical.map(r=>({r,d,ids:people.filter(e=>co25Mode(s,e,d)==='fixed'&&co25ScopeMatch(co25Primary(s,e,d),r)).map(e=>e.id)}));
  let dayCache=new Map(),slots=times.map(t=>{
   let active=rules.filter(r=>th28Min(r.start)<=t&&t<th28Min(r.end)),ph=rows.filter(x=>active.some(r=>r.id===x.r.id)),key=ph.map(x=>x.r.id).join('|');
@@ -2704,9 +2704,9 @@ function th28Context(s,l,d,people,ts,rules){
  return {s,l,d,people,ts,rules,times,slots,indices}
 }
 function th28At(c,slot,plan){
- let on=c.people.map((_,i)=>th28On(plan[i],slot.t)),key=on.map(x=>x?'1':'0').join('');if(slot.cache.has(key))return slot.cache.get(key);
- let q=slot.alloc?co25Eval(slot.alloc,i=>on[i]):null,ix=new Map((slot.alloc?.managed||[]).map((x,i)=>[x.r.id,i])),counts=slot.active.map(r=>{
-  if(ix.has(r.id))return q.counts[ix.get(r.id)];
+ let on=c.people.map((_,i)=>th28On(plan[i],slot.t)),key=on.map(x=>x?'1':'0').join('');let cached=slot.cache.get(key);
+ let q=!cached&&slot.alloc?co25Eval(slot.alloc,i=>on[i]):null,ix=new Map((slot.alloc?.managed||[]).map((x,i)=>[x.r.id,i])),counts=cached?.counts||slot.active.map(r=>{
+  if(ix.has(r.id))return q.counts[ix.get(r.id)]+(!r.sector&&!r.floor&&r.role?c.people.reduce((n,e,i)=>n+Number(on[i]&&sp26Member(c.s,e,c.d)&&e.role===r.role),0):0);
   if(r.sector||r.floor)return c.people.reduce((n,e,i)=>n+Number(on[i]&&co25Mode(c.s,e,c.d)==='fixed'&&co25ScopeMatch(co25Primary(c.s,e,c.d),{...r,store:c.l})),0);
   return c.people.reduce((n,e,i)=>n+Number(on[i]&&(!r.role||e.role===r.role)),0)
  });
@@ -2714,14 +2714,14 @@ function th28At(c,slot,plan){
  // Prevent simultaneous lunch in small teams; distribute departures and shift coverage.
  for(let ids of c.indices){let scheduled=ids.filter(i=>plan[i].start<=slot.t&&slot.t<plan[i].end).length,present=ids.filter(i=>on[i]).length;if(scheduled>1&&present===0)soft+=15;if(scheduled>1)soft+=Math.pow(scheduled-present,2)}
  soft+=meal*meal;
- let out={hard,soft,counts,staff};if(slot.cache.size>1500)slot.cache.clear();slot.cache.set(key,out);return out
+ let out={hard,soft,counts,staff};if(!cached){if(slot.cache.size>1500)slot.cache.clear();slot.cache.set(key,{counts})}return out
 }
 function th28Score(c,plan){
  let hard=0,soft=0;for(let slot of c.slots){let v=th28At(c,slot,plan);hard+=v.hard;soft+=v.soft}
  // Spread workers between the two shifts when not constrained.
  for(let ids of c.indices){let n=ids.filter(i=>plan[i].shift===c.ts[0].id).length;soft+=3*Math.abs(ids.length-2*n)}
  let n=plan.filter(p=>p.shift===c.ts[0].id).length;soft+=5*Math.abs(plan.length-2*n);
- return hard*100000+soft
+ return hard*1000000000+soft
 }
 function th28Build(c,prefs){
  let pools=c.people.map(e=>th28Options(c.ts,prefs[e.id]));if(pools.some(x=>!x.length))throw Error('Há turno sem opções de almoço válidas.');
@@ -2736,7 +2736,7 @@ function th28Build(c,prefs){
  }
  // Optional snack: find a non-overlapping placement without increasing minimum coverage deficits.
  for(let i=0;i<best.length;i++){let p=best[i],t=c.ts.find(x=>x.id===p.shift);if(!t.snack)continue;let old={...p},base=th28Score(c,best),choice=null,v=Infinity;
-  for(let a=p.start+15;a+t.snack<=p.end-15;a+=15){if(p.mealStart>=0&&a<p.mealEnd&&a+t.snack>p.mealStart)continue;best[i]={...p,snackStart:a,snackEnd:a+t.snack};let score=th28Score(c,best);if(Math.floor(score/100000)<=Math.floor(base/100000)&&score<v){v=score;choice=best[i]}}
+  for(let a=p.start+15;a+t.snack<=p.end-15;a+=15){if(p.mealStart>=0&&a<p.mealEnd&&a+t.snack>p.mealStart)continue;best[i]={...p,snackStart:a,snackEnd:a+t.snack};let score=th28Score(c,best);if(Math.floor(score/1000000000)<=Math.floor(base/1000000000)&&score<v){v=score;choice=best[i]}}
   best[i]=choice||old
  }
  return best
@@ -2746,7 +2746,7 @@ function th28Gaps(c,plan){
  return rows
 }
 function th28Generate(){run(async()=>{
- let l=opStore,d=th28Date,data=th28Data(S,l),ts=data.shifts,people=th28Staff(S,l,d);if(!ts)throw Error('Configure os dois turnos primeiro.');if(!S.schedules[d.slice(0,7)])throw Error('Gere ou salve a escala mensal primeiro.');if(!people.length)throw Error('Nenhum funcionário escalado para esta data.');
+ let l=opStore,d=th28Date,data=th28Data(S,l),ts=data.shifts,people=th28Staff(S,l,d);if(!ts)throw Error('Configure os dois turnos primeiro.');if(!o98Day(S,l,d).open)throw Error('Loja fechada nesta data.');if(!S.schedules[d.slice(0,7)])throw Error('Gere ou salve a escala mensal primeiro.');if(!people.length)throw Error('Nenhum funcionário escalado para esta data.');
  if(data.plans[d]&&!confirm('Gerar novo rascunho? A programação anterior será preservada até salvar.'))return;
  let c=th28Context(S,l,d,people,ts,data.rules||[]),plan=th28Build(c,data.prefs||{});
  th28Draft={store:l,date:d,ids:people.map(e=>e.id),shifts:clone(ts),rules:clone(data.rules||[]),rows:Object.fromEntries(people.map((e,i)=>[e.id,plan[i]]))};render()
@@ -2764,7 +2764,7 @@ function th28EditSave(id){run(async()=>{
 })}
 function th28ValidatePlan(p,s,l,d){
  let es=th28Staff(s,l,d),ids=es.map(e=>e.id);if(ids.length!==p.ids.length||ids.some(id=>!p.ids.includes(id)))throw Error('Equipe disponível mudou desde a geração. Gere novamente.');
- let c=th28Context(s,l,d,es,p.shifts,p.rules),plan=es.map(e=>p.rows[e.id]);if(plan.some(x=>!x))throw Error('Horário incompleto.');
+ let c=th28Context(s,l,d,es,p.shifts,p.rules),plan=es.map(e=>p.rows[e.id]);if(plan.some(x=>!x))throw Error('Horário incompleto.');for(let row of plan){let t=p.shifts.find(x=>x.id===row.shift);if(!t||!th28Options([t],t.id).some(x=>x.start===row.start&&x.end===row.end&&x.mealStart===row.mealStart&&x.mealEnd===row.mealEnd))throw Error('Horário ou intervalo inválido.');}
  return {c,plan,gaps:th28Gaps(c,plan)}
 }
 function th28Save(){run(async()=>{
