@@ -824,7 +824,7 @@ function opRows(s,ds,people){
 minRules=function(s,ds){return opRows(s,ds,s.employees||[])};
 coverageAt=function(s,sch,d){let people=(sch.snapshot?.employees||allTeam(s)).filter(e=>sch.plan[e.id]);return opRows(s,[d],people).map(({r,d,ids})=>({key:r.id+'|'+d,rule:r,d,n:ids.filter(id=>stateCode(s,sch,id,d)==='T').length}))};
 function opRequired(s,e){let l=opLoc(s,e.store);return l.mode==='required'||l.mode==='optional'&&(l.requiredScopes||[]).some(r=>r.sector===e.sector&&(!r.role||r.role===e.role))}
-function opMissing(s,m,onlyStore=''){let issues=[];for(let d of md(m))for(let raw of s.employees){if(raw.admission&&raw.admission>d||absence(s,raw.id,d))continue;let e=assignmentAt(raw,d,s),l=opLoc(s,e.store),f=opFloor(s,e,d);if((!onlyStore||e.store===onlyStore)&&opRequired(s,e)&&(!f||(f!=='@general'&&!l.floors.includes(f))))issues.push(e.name+' · '+dt(d))}return [...new Set(issues)]}
+function opMissing(s,m,onlyStore=''){let issues=[];for(let d of md(m))for(let raw of s.employees){if(raw.admission&&raw.admission>d||absence(s,raw.id,d))continue;let e=assignmentAt(raw,d,s),l=opLoc(s,e.store),f=opFloor(s,e,d);if((!onlyStore||e.store===onlyStore)&&opRequired(s,e,d)&&(!f||(f!=='@general'&&!l.floors.includes(f))))issues.push(e.name+' · '+dt(d))}return [...new Set(issues)]}
 const opErrors=errors;errors=function(s,m,p){return [...new Set([...opErrors(s,m,p),...opMissing(s,m).map(x=>'Andar obrigatório: '+x)])]};
 const opFixed=fixed;fixed=function(s,m){let f=opFixed(s,m);for(let [id,ds] of Object.entries(opData(s).locks[m]||{}))for(let [d,v] of Object.entries(ds)){f[id]??={};if(f[id][d]!==undefined&&f[id][d]!==v)throw Error('Bloqueio conflita com mês adjacente: '+d);f[id][d]=v}return f};
 function opPref(s,m,ds,ix){return opData(s).recurring.flatMap(r=>md(m).filter(d=>opActive(r,d)&&ix[r.employee]!==undefined&&!absence(s,r.employee,d)).map(d=>({i:ix[r.employee],d:ds.indexOf(d),weekly:true})))}
@@ -857,7 +857,7 @@ function opApplyProfile(s,id,d,f,skills,responsibleFloors){
  if(e.admission&&d<e.admission)throw Error('A vigência não pode ser anterior à admissão ('+dt(e.admission)+').');
  let l=opLoc(s,assignmentAt(e,d,s).store);
  if(f&&f!=='@general'&&!l.floors.includes(f))throw Error('Selecione um andar cadastrado.');
- if(opRequired(s,assignmentAt(e,d,s))&&!f)throw Error('Selecione o andar principal. Ele é obrigatório para este funcionário.');
+ if(opRequired(s,assignmentAt(e,d,s),d)&&!f)throw Error('Selecione o andar principal. Ele é obrigatório para este funcionário.');
  if(responsibleFloors.some(x=>!l.floors.includes(x)))throw Error('Selecione somente áreas cadastradas.');
  let a=s.ops.profiles[id]||[];
  s.ops.profiles[id]=a.filter(x=>x.date!==d).concat({date:d,floor:f,skills,responsibleFloors}).sort((a,b)=>a.date.localeCompare(b.date));
@@ -2348,7 +2348,7 @@ function co25Placements(s,e,d,scopes){
  for(let sec of names){
   if(!Object.hasOwn(q.sectors||{},sec)||!q.sectors[sec])continue;
   let rs=roles.filter(r=>q.allRoles||q.roles.includes(r));
-  let fs=loc.mode==='disabled'?['']:['',...orgAllowedFloors(s,e.store,sec),'@general'];
+  let floors=orgAllowedFloors(s,e.store,sec),fs=loc.mode==='disabled'||!loc.floors.length?['']:[...floors,'@general'];
   for(let role of rs)for(let floor of fs){
    let p={store:e.store,sector:sec,role,floor};let level=co25Level(s,e,d,p);
    if(level&&scopes.some(r=>co25ScopeMatch(p,r)))out.push({p,level});
@@ -2362,11 +2362,11 @@ function co25Day(s,people,d,rows){
  if(!mob.length||!managed.length)return null;
  let scopes=managed.flatMap(x=>{let p=co25Physical(s,x.r);return p?[p]:x.r.compatTargets||[]});
  let slots=managed.map(x=>({r:x.r,d,ids:x.ids,scope:co25Physical(s,x.r)}));
- let base=slots.map(x=>x.ids.filter(id=>!mob.some(e=>e.id===id)||x.r.compatDirect?.includes(id)).map(id=>index.get(id)).filter(i=>i!==undefined));
+ let base=slots.map(x=>x.ids.filter(id=>{let e=mob.find(e=>e.id===id);return !e||x.r.compatDirect?.includes(id)&&e.sector===su24Unassigned}).map(id=>index.get(id)).filter(i=>i!==undefined));
  let choices=mob.map(e=>{
   let i=index.get(e.id),a=co25Placements(s,e,d,scopes),opts=new Map();
   for(let {p,level} of a){
-   let hits=slots.map((x,j)=>x.scope?co25ScopeMatch(p,x.scope):x.ids.includes(e.id)&&!x.r.compatDirect.includes(e.id)&&x.r.compatTargets.some(t=>co25ScopeMatch(p,t))?true:false).map((v,j)=>v?j:-1).filter(j=>j>=0);
+   let hits=slots.map((x,j)=>x.scope?co25ScopeMatch(p,x.scope):x.ids.includes(e.id)&&!(x.r.compatDirect.includes(e.id)&&e.sector===su24Unassigned)&&x.r.compatTargets.some(t=>co25ScopeMatch(p,t))?true:false).map((v,j)=>v?j:-1).filter(j=>j>=0);
    if(!hits.length)continue;let key=hits.join(','),old=opts.get(key);
    if(!old||level>old.level)opts.set(key,{hits,p,level});
   }
@@ -2378,11 +2378,11 @@ function co25Day(s,people,d,rows){
 function co25Solve(a,on){
  let counts=a.base.map(ids=>ids.reduce((n,i)=>n+Number(!!on(i)),0)),active=a.choices.filter(x=>on(x.i)&&x.opts.length).sort((a,b)=>a.opts.length-b.opts.length||a.i-b.i);
  const penalty=(c)=>{let hard=0,soft=0;for(let i=0;i<a.rows.length;i++){let r=a.rows[i].r;hard+=Math.max(0,r.minimum-c[i]);soft+=Math.max(0,(r.ideal??r.minimum)-c[i])+(r.maximum==null?0:Math.max(0,c[i]-r.maximum))}return {hard,soft}};
- let best=null,nodes=0,limit=1200;
+ let best=null,nodes=0,limit=600,maxPref=active.reduce((n,e)=>n+Math.max(...e.opts.map(o=>o.level)),0);
  function save(pref,assigned){let q=penalty(counts);if(!best||q.hard<best.hard||q.hard===best.hard&&(q.soft<best.soft||q.soft===best.soft&&pref>best.pref))best={...q,pref,counts:counts.slice(),assigned:{...assigned}}}
  function add(o,sign){for(let j of o.hits)counts[j]+=sign}
  // Most useful placements first; bounded search remains conservative if not exhaustive.
- function visit(k,pref,assigned){if(++nodes>limit)return;if(k===active.length){save(pref,assigned);return}let e=active[k],rank=e.opts.map(o=>{let v=0;for(let j of o.hits){let r=a.rows[j].r;if(counts[j]<r.minimum)v+=100;if(counts[j]<(r.ideal??r.minimum))v+=5;if(r.maximum!=null&&counts[j]>=r.maximum)v-=5}return {o,v}}).sort((a,b)=>b.v-a.v||b.o.level-a.o.level);
+ function visit(k,pref,assigned){if(best?.hard===0&&best.soft===0&&best.pref===maxPref||++nodes>limit)return;if(k===active.length){save(pref,assigned);return}let e=active[k],rank=e.opts.map(o=>{let v=0;for(let j of o.hits){let r=a.rows[j].r;if(counts[j]<r.minimum)v+=100;if(counts[j]<(r.ideal??r.minimum))v+=5;if(r.maximum!=null&&counts[j]>=r.maximum)v-=5}return {o,v}}).sort((a,b)=>b.v-a.v||b.o.level-a.o.level);
   for(let {o} of rank){add(o,1);assigned[e.id]=o.p;visit(k+1,pref+o.level,assigned);delete assigned[e.id];add(o,-1);if(nodes>limit)break}
   if(nodes<=limit)visit(k+1,pref,assigned)
  }
@@ -2440,7 +2440,7 @@ function co25Dialog(id){
  let e=S.employees.find(x=>x.id===id);if(!e)return;
  let d=su24Date(e),a=assignmentAt(e,d,S),l=a.store,q=co25Config(S,e,d),names=cadNames(S,l,'sector'),roles=cadNames(S,l,'role'),fs=opLoc(S,l).floors;
  let h='<h2>Compatibilidade operacional</h2><p><b>'+esc(e.name)+'</b> · '+esc(e.role)+' · '+esc(store(l))+'</p>'+sel('Tipo de atuação','co25Mode', ['fixed','flex','mobile'].map(m=>'<option value="'+m+'" '+(m===q.mode?'selected':'')+'>'+co25ModeLabel(m)+'</option>').join(''))+'<p class="muted">Fixo: setor principal. Flexível: área principal e substituições. Circulante: sem setor fixo. Autorizações começam bloqueadas; escolha os setores compatíveis.</p>';
- h+='<label>Andar principal / responsabilidade<select id="co25Floor">'+opFloors(S,l,opProfile(S,id,d).floor)+'</select></label><p class="muted">Geral/circulante não conta como presença em um andar específico. O andar principal de um circulante é referência de responsabilidade, não alocação fixa.</p><h3>Setores autorizados</h3><div class="actions"><button onclick="co25SetAll(1)">Permitir todos</button><button onclick="co25SetAll(0)">Bloquear todos</button></div>'+names.map(n=>'<div class="ou23Person"><b>'+esc(n)+'</b><select data-co25-sector="'+esc(n)+'" aria-label="'+esc(n)+'">'+[0,1,2].map(v=>'<option value="'+v+'" '+(v===(Object.hasOwn(q.sectors||{},n)?q.sectors[n]:0)?'selected':'')+'>'+['Proibida','Permitida','Preferencial'][v]+'</option>').join('')+'</select></div>').join('');
+ h+=sel('Setor principal (fixo ou flexível)','co25HomeSector','<option value="">Sem setor fixo</option>'+opOpt(names,a.sector));h+='<label>Andar principal / responsabilidade<select id="co25Floor">'+opFloors(S,l,opProfile(S,id,d).floor)+'</select></label><p class="muted">Geral/circulante não conta como presença em um andar específico. O andar principal de um circulante é referência de responsabilidade, não alocação fixa.</p><h3>Setores autorizados</h3><div class="actions"><button onclick="co25SetAll(1)">Permitir todos</button><button onclick="co25SetAll(0)">Bloquear todos</button></div>'+names.map(n=>'<div class="ou23Person"><b>'+esc(n)+'</b><select data-co25-sector="'+esc(n)+'" aria-label="'+esc(n)+'">'+[0,1,2].map(v=>'<option value="'+v+'" '+(v===(Object.hasOwn(q.sectors||{},n)?q.sectors[n]:0)?'selected':'')+'>'+['Proibida','Permitida','Preferencial'][v]+'</option>').join('')+'</select></div>').join('');
  h+='<h3>Cargos compatíveis</h3><label><input type="checkbox" id="co25AllRoles" '+(q.allRoles?'checked':'')+'> Todos os cargos dos setores permitidos</label><div class="orgChecks">'+roles.map(n=>'<label><input type="checkbox" class="co25Role" value="'+esc(n)+'" '+(q.roles.includes(n)?'checked':'')+'> '+esc(n)+'</label>').join('')+'</div><h3>Andares autorizados</h3><label><input type="checkbox" id="co25AllFloors" '+(q.allFloors?'checked':'')+'> Todos os andares</label><div class="orgChecks">'+fs.concat('@general').map(n=>'<label><input type="checkbox" class="co25Floor" value="'+esc(n)+'" '+(q.floors.includes(n)?'checked':'')+'> '+esc(n==='@general'?'Geral / circulante':n)+'</label>').join('')+'</div><p class="muted">Bloqueios prevalecem sobre cargos e mapas. Em modo flexível, o vínculo principal permanece válido.</p><div class="actions"><button onclick="$(\'dlg\').close()">Cancelar</button><button class="primary" onclick="co25Save(\''+esc(id)+'\')">Salvar permissões</button></div>';
  showDialog(h);
 }
@@ -2449,21 +2449,23 @@ function co25Save(id){run(async()=>{
  let s=clone(S),e=s.employees.find(x=>x.id===id);if(!e)throw Error('Funcionário não encontrado.');
  let d=su24Date(e),a=assignmentAt(e,d,s),l=a.store,mode=val('co25Mode'),floor=val('co25Floor'),p=opProfile(s,id,d);
  if(!['fixed','flex','mobile'].includes(mode))throw Error('Tipo inválido.');
- if(mode==='fixed'&&a.sector===su24Unassigned)throw Error('Vincule um setor antes de tornar o funcionário fixo.');
- if(mode==='flex'&&a.sector===su24Unassigned&&!floor)throw Error('Informe a área principal ou use Circulante.');
+ let sector=mode==='mobile'?su24Unassigned:val('co25HomeSector')||su24Unassigned;
+ if(mode==='fixed'&&sector===su24Unassigned)throw Error('Escolha o setor principal do funcionário fixo.');
+ if(sector!==su24Unassigned&&!cadNames(s,l,'sector').includes(sector))throw Error('Setor inválido.');
+ if(mode==='flex'&&sector===su24Unassigned&&!floor)throw Error('Informe a área principal ou use Circulante.');
  let q={date:d,store:l,mode,sectors:Object.fromEntries([...document.querySelectorAll('[data-co25-sector]')].map(el=>[el.dataset.co25Sector,Number(el.value)])),allRoles:$('co25AllRoles').checked,roles:[...document.querySelectorAll('.co25Role:checked')].map(el=>el.value),allFloors:$('co25AllFloors').checked,floors:[...document.querySelectorAll('.co25Floor:checked')].map(el=>el.value)};
  if(mode!=='fixed'&&!q.allRoles&&!q.roles.length&&Object.values(q.sectors).some(Boolean))throw Error('Autorize pelo menos um cargo ou selecione todos os cargos.');
- if(mode==='mobile'&&a.sector!==su24Unassigned&&!confirm('Remover o vínculo de setor fixo de '+e.name+'? Cargo, histórico e dias de escala serão mantidos.'))return;
+ if(sector!==a.sector&&!confirm('Alterar o vínculo de setor de '+e.name+' para '+sector+'? Cargo, histórico e dias de escala serão mantidos.'))return;
  if((s.movements||[]).some(x=>x.id===id&&x.date>d)||(s.ops.profiles[id]||[]).some(x=>x.date>d&&floor!==p.floor))throw Error('Há movimentação ou área futura. Revise antes de salvar.');
  su24EnsureSnapshots(s);
  s.ops.compatibility??={};s.ops.compatibility[id]= (s.ops.compatibility[id]||[]).filter(x=>x.date!==d||x.store!==l).concat(q);
- if(mode==='mobile'&&a.sector!==su24Unassigned)su24Change(s,e,d,{store:l,sector:su24Unassigned,role:a.role},'Atuação circulante');
+ let after={...a,sector};if(!orgFloorAllowed(s,after,floor)||opRequired(s,after,d)&&!floor)throw Error('Escolha um andar válido para a área principal.');
+ if(sector!==a.sector){su24Change(s,e,d,{store:l,sector,role:a.role},'Alteração de atuação operacional');if(sector!==su24Unassigned)cadLink(s,l,sector,a.role)}
  if(floor!==p.floor)opApplyProfile(s,id,d,floor,p.skills||[],p.responsibleFloors||[]);
  opSave(s,'Compatibilidade operacional salva',{employee:id,store:l,mode});
 })}
 // A mobile worker without a home sector is intentionally allocated; pending fixed staff remain blocked.
-const co25Required=opRequired;opRequired=function(s,e){if(co25Mode(s,e,today())==='mobile')return false;return co25Required(s,e)};
-const co25OldMissing=opMissing;opMissing=function(s,m,l=''){return co25OldMissing(s,m,l)};
+const co25Required=opRequired;opRequired=function(s,e,d=today()){if(co25Mode(s,e,d)==='mobile')return false;return co25Required(s,e)};
 const co25OldRename=cadRename;cadRename=function(s,l,k,old,name){let v=co25OldRename(s,l,k,old,name);for(let ctx of [v,...Object.values(v.schedules||{}).map(x=>x.snapshot).filter(Boolean)])for(let list of Object.values(ctx.ops?.compatibility||{}))for(let q of list)if(q.store===l){if(k==='sector'&&Object.hasOwn(q.sectors,old)){q.sectors[name.trim()]=q.sectors[old];delete q.sectors[old]}if(k==='role')q.roles=q.roles.map(x=>x===old?name.trim():x)}return v};
 const co25OldDelete=su24Apply;su24Apply=function(s,l,names,remove){let r=co25OldDelete(s,l,names,remove);if(remove)for(let list of Object.values(r.s.ops?.compatibility||{}))for(let q of list)if(q.store===l)for(let n of names)delete q.sectors[n];return r};
 
