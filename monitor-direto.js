@@ -30,7 +30,7 @@ function renderVisibility(){
  }
 }
 window.addEventListener("jfs-printer-visibility",e=>{
- const detail=e.detail||{};if(detail.uid!==visibilityUid){devices=[];events=[];drafts.clear();expanded.clear();selectedDevice="";lastDeviceSignature="";}
+ const detail=e.detail||{};if(detail.uid!==visibilityUid){devices=[];events=[];drafts.clear();taskDrafts.clear();expanded.clear();selectedDevice="";lastDeviceSignature="";}
  visibilityUid=detail.uid;visibilityReady=detail.ready===true;hiddenPrinters=new Set(Array.isArray(detail.keys)?detail.keys:[]);
  if($("jdMap")){lastDeviceSignature="";render();renderVisibility();}
 });
@@ -84,11 +84,79 @@ function renderMap(){
    const ps=visiblePrinters(d),physical=ps;
    const links=make("div","jd-map-printers");
    for(const p of physical){const card=make("div","jd-map-printer "+(d.online?printerHealth(p):"neutral"));card.append(make("span","jd-map-icon","▤"),make("strong","",p.name),make("small","",!d.online?"Último inventário":(p.jobs||0)+" na fila · "+(p.presence||p.status||"Não verificado")));links.append(card);}
-   if(!physical.length)links.append(make("small","jd-muted","Nenhuma impressora visível."));
+   for(const p of (d.peripherals||[]).filter(p=>p.kind==="Impressora PnP")){
+     const card=make("div","jd-map-printer neutral");card.append(make("span","jd-map-icon","▤"),make("strong","",p.name),make("small","","PnP · "+(d.online?p.presence:"Último inventário")));links.append(card);
+   }
+   if(!physical.length&&!(d.peripherals||[]).some(p=>p.kind==="Impressora PnP"))links.append(make("small","jd-muted","Nenhuma impressora visível."));
    const hiddenCount=allPrinters(d).length-ps.length;if(hiddenCount)links.append(make("small","jd-muted",hiddenCount+" impressora(s) oculta(s)"));
    branch.append(links);branches.append(branch);
  }
  map.append(branches);
+}
+const taskDrafts=new Map();
+function renderTasks(d){
+ const section=make("details","jd-printer-group jd-task-panel");
+ section.open=taskDrafts.get(d.id)?.open===true;
+ section.addEventListener("toggle",()=>taskDrafts.set(d.id,{...(taskDrafts.get(d.id)||{}),open:section.open}));
+ section.append(make("summary","","Gerenciador de tarefas e aplicativos"));
+ if(!Array.isArray(d.processes)){section.append(make("p","jd-muted","Atualize o JFS Monitor e o Hub para utilizar este módulo."));return section;}
+ const apps=d.apps||[], processes=d.processes||[];
+ section.append(make("p","jd-muted",d.taskControl?"Controle autorizado localmente · "+processes.length+" processos da sessão informados.":"Somente leitura · autorize o controle de aplicativos no Monitor deste PC."));
+ const select=make("select");option(select,"","Escolha um aplicativo autorizado");
+ apps.forEach(a=>option(select,a.id,a.name));
+ select.value=taskDrafts.get(d.id)?.app||"";
+ select.addEventListener("change",()=>taskDrafts.set(d.id,{...(taskDrafts.get(d.id)||{}),app:select.value}));
+ const launch=make("button","btn btn-soft btn-small","Abrir programa");
+ const send=async(action,appId,pid=0,started="")=>{
+   if(!d.online||!d.taskControl||!appId){status("Ação não autorizada ou computador indisponível.","error");return;}
+   const name=apps.find(a=>a.id===appId)?.name||"aplicativo";
+   const warning=action==="kill_app"?"O encerramento forçado pode perder dados. ":action==="close_app"?"Fechamento normal solicitado. ":"";
+   if(prompt(warning+"Confirme "+({open_app:"abrir",close_app:"fechar",kill_app:"finalizar"}[action])+" "+name+" em "+d.name+" digitando o nome do computador:")!==d.name)return;
+   try{
+     const r=await req("/v2/devices/"+encodeURIComponent(d.id)+"/task",{action,appId,pid,started,confirmDevice:d.name,confirmRisk:action!=="open_app"});
+     status("Solicitação "+r.commandId+" enviada a "+d.name+". Consulte o histórico para confirmar o resultado.","pending");refresh(true);
+   }catch(e){status(e.message,"error");}
+ };
+ launch.disabled=!d.online||!d.taskControl||!apps.length;
+ launch.addEventListener("click",()=>send("open_app",select.value));
+ const appbar=make("div","jd-task-bar");appbar.append(select,launch);
+ section.append(make("strong","","Programas cadastrados"),appbar,make("p","jd-muted","Cadastre ou remova os arquivos .exe no Monitor do próprio computador. Não é permitido enviar scripts nem caminhos arbitrários."));
+ const search=make("input");search.type="search";search.placeholder="Buscar processo ou PID";search.setAttribute("aria-label","Buscar processo");
+ search.value=taskDrafts.get(d.id)?.search||"";
+ const rows=make("div","jd-task-rows");
+ const update=()=>{
+   rows.replaceChildren();
+   const q=search.value.trim().toLowerCase();
+   for(const p of processes.filter(p=>!q||(p.name+" "+p.pid).toLowerCase().includes(q))){
+     const row=make("div","jd-task-row");
+     const info=make("div");info.append(make("strong","",p.name),make("small","","PID "+p.pid+" · "+p.memoryMb+" MB · CPU "+(p.cpu==null?"—":p.cpu+"%")));
+     row.append(info);
+     if(p.appId&&p.started&&d.taskControl&&d.online){
+       const close=make("button","btn btn-ghost btn-small","Fechar");
+       const kill=make("button","btn btn-soft btn-small","Finalizar");
+       close.addEventListener("click",()=>send("close_app",p.appId,p.pid,p.started));
+       kill.addEventListener("click",()=>send("kill_app",p.appId,p.pid,p.started));
+       const actions=make("div","jd-task-bar");actions.append(close,kill);row.append(actions);
+     }else row.append(make("small","jd-muted","Somente leitura"));
+     rows.append(row);
+   }
+   if(!rows.childElementCount)rows.append(make("p","jd-muted","Nenhum processo encontrado."));
+ };
+ search.addEventListener("input",()=>{taskDrafts.set(d.id,{...(taskDrafts.get(d.id)||{}),search:search.value});update();});
+ section.append(search,rows);update();return section;
+}
+function renderPeripherals(d){
+ const section=make("details","jd-printer-group");section.open=true;
+ const list=Array.isArray(d.peripherals)?d.peripherals:[];
+ section.append(make("summary","","Periféricos comerciais e portas ("+list.length+")"));
+ section.append(make("p","jd-muted","Somente reconhecimento PnP. Portas candidatas não comprovam vínculo com o Solidcon nem funcionamento da impressora."));
+ for(const p of list){
+   const row=make("div","jd-printer");
+   row.append(make("strong","",p.name),make("small","",[p.port,p.kind,p.presence].filter(Boolean).join(" · ")));
+   section.append(row);
+ }
+ if(!list.length)section.append(make("p","jd-muted","Nenhum periférico confirmado pelo agente ou inventário ainda indisponível."));
+ return section;
 }
 function render(){
  const list=$("jdDevices");const sig=JSON.stringify(devices.map(({updatedAt,...d})=>d));const changed=sig!==lastDeviceSignature;
@@ -103,7 +171,7 @@ function render(){
   const header=make("summary","jd-head");
   const group=make("div");
   group.appendChild(make("strong","",d.name));
-  group.appendChild(make("small","",d.id));
+  group.appendChild(make("small","",d.appVersion?"Monitor "+d.appVersion:d.id));
   header.append(group,make("span",d.online?"jd-live":"jd-idle",d.online?"Conectado":"Sem relatório recente"));
   card.appendChild(header);
   if(d.warning)card.appendChild(make("p","jd-warning",d.warning));
@@ -118,8 +186,9 @@ function render(){
     section.appendChild(div);
   }card.append(section);}
   const controls=make("div","jd-actions");
-  const allowed=d.remoteEnabled?d.allowedActions||[]:[];
-  if(!allowed.length){controls.append(make("strong","","Reparos bloqueados neste PC"),make("p","jd-muted","No JFS Monitor: Configurar → Autorização de reparos → Permitir solicitações remotas neste computador e marcar a ação desejada. Aguarde o próximo relatório e clique em Atualizar agora."));}
+  const allowed=d.remoteEnabled&&!d.protectedPrinters?d.allowedActions||[]:[];
+  if(d.protectedPrinters){controls.append(make("strong","","Modo protegido: impressoras somente leitura"));}
+  else if(!allowed.length){controls.append(make("strong","","Reparos bloqueados neste PC"),make("p","jd-muted","No JFS Monitor: Configurar → Autorização de reparos → Permitir solicitações remotas neste computador e marcar a ação desejada. Aguarde o próximo relatório e clique em Atualizar agora."));}
   else{
    const printer=make("select");option(printer,"","Selecione a impressora");
    printers.forEach(x=>option(printer,x.name,x.name));
@@ -154,14 +223,14 @@ function render(){
     try{await req("/v2/devices/"+encodeURIComponent(d.id)+"/revoke",{});status("Vínculo de "+d.name+" revogado.","ok");refresh(true);}
     catch(e){status(e.message,"error");}finally{revoke.disabled=false;}
   });
-  controls.appendChild(revoke);card.appendChild(controls);list.appendChild(card);
+  controls.appendChild(revoke);card.append(renderPeripherals(d),renderTasks(d),controls);list.appendChild(card);
  }
  }
  const box=$("jdEvents");box.replaceChildren();
  for(const e of events.slice(0,40)){
    const item=make("div","jd-event");
    item.appendChild(make("time","",new Date(e.time).toLocaleString("pt-BR")));
-   item.appendChild(make("span","",e.text||e.type));box.appendChild(item);
+   item.appendChild(make("span","",(e.text||e.type)+(e.detail?" · "+e.detail:"")));box.appendChild(item);
  }
  if(!events.length)box.appendChild(make("p","jd-muted","Nenhum evento registrado."));
 }
