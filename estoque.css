@@ -8,11 +8,10 @@
 #stockPage .stock-head{display:flex;align-items:flex-start;justify-content:space-between;flex-wrap:wrap;gap:12px;margin-bottom:16px}
 #stockPage .stock-sync{font-size:12px;color:var(--ui-soft);padding:5px 10px;border:1px solid var(--ui-line);border-radius:8px;max-width:100%;overflow-wrap:anywhere}
 #stockPage .stock-sync[data-ready="true"]{color:var(--ui-green);border-color:#2a695d}
-#stockPage .stock-cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-bottom:14px}
+#stockPage .stock-cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-bottom:14px}
 #stockPage .stock-card{display:flex;align-items:center;gap:11px;min-width:0;text-align:left;padding:14px;background:var(--ui-surface);color:var(--ui-text);border:1px solid var(--ui-line);border-radius:12px;cursor:pointer}
 #stockPage .stock-card:hover,#stockPage .stock-card[aria-pressed="true"]{border-color:var(--ui-blue);background:var(--ui-surface-2)}
 #stockPage .stock-card .stock-mark{width:10px;height:34px;flex:none;border-radius:5px;background:var(--ui-blue)}
-#stockPage .stock-card[data-type="low"] .stock-mark{background:var(--ui-amber)}
 #stockPage .stock-card[data-type="damage"] .stock-mark{background:var(--ui-red)}
 #stockPage .stock-card[data-type="consumption"] .stock-mark{background:var(--ui-blue)}
 #stockPage .stock-card span{display:block;overflow-wrap:anywhere}
@@ -30,7 +29,6 @@
 #stockPage .stock-list-head{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
 #stockPage .stock-list{display:grid;gap:8px}
 #stockPage .stock-record{padding:12px;background:var(--ui-surface-2);border:1px solid var(--ui-line);border-left:3px solid var(--ui-blue);border-radius:9px;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px;min-width:0}
-#stockPage .stock-record[data-type="low"]{border-left-color:var(--ui-amber)}
 #stockPage .stock-record[data-type="damage"]{border-left-color:var(--ui-red)}
 #stockPage .stock-record-main{min-width:0;overflow-wrap:anywhere}
 #stockPage .stock-record-main strong{font-size:15px;display:block}

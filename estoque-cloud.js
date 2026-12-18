@@ -1,7 +1,7 @@
 import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/13.1.0/firebase-auth.js";
 import { collection, doc, onSnapshot, runTransaction } from "https://www.gstatic.com/firebasejs/13.1.0/firebase-firestore.js";
 
-const TYPES=new Set(["low","damage","consumption"]);
+const TYPES=new Set(["damage","consumption"]);
 const UNITS=new Set(["un","kg","m","pct","cx","l","outro"]);
 const STATUSES=new Set(["pending","done"]);
 const requireText=(value,max,required=false)=>{
@@ -14,7 +14,7 @@ function validate(raw){
   if(typeof date!=="string"||!/^\d{4}-\d{2}-\d{2}$/.test(date))throw new Error("Informe uma data válida.");
   const parsed=new Date(date+"T00:00:00Z");
   if(!Number.isFinite(parsed.getTime())||parsed.toISOString().slice(0,10)!==date)throw new Error("Data inválida.");
-  if(typeof qty!=="number"||!Number.isFinite(qty)||qty<(type==="low"?0:0.001)||qty>999999999||Math.abs(qty*1000-Math.round(qty*1000))>0.0002)throw new Error("Quantidade inválida.");
+  if(typeof qty!=="number"||!Number.isFinite(qty)||qty<0.001||qty>999999999||Math.abs(qty*1000-Math.round(qty*1000))>0.0002)throw new Error("Quantidade inválida.");
   const ci=requireText(raw.ci,20,true),cb=requireText(raw.cb,24);
   if(!/^\d{1,20}$/.test(ci)||!/^(?:\d{1,24})?$/.test(cb))throw new Error("CI e CB devem conter somente números.");
   return {type,date,ci,cb,name:requireText(raw.name,250,true),qty,unit,sector:requireText(raw.sector,120),note:requireText(raw.note,500)};

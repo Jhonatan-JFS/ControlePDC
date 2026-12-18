@@ -5,7 +5,7 @@ const $=id=>document.getElementById(id);
 const esc=x=>String(x??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const nav=$("centralNav");
 const defaults={pdc:false,telegram:true,monitor:true,printing:true,stock:true,admin:true,network:true};
-const modules=[["telegram","Solicitações / Telegram"],["monitor","Monitoramento Telegram"],["printing","Impressões"],["stock","Controle de estoque"],["admin","ERP Administrativo"],["network","Monitoramento de rede"],["pdc","Controle PDC"]];
+const modules=[["telegram","Solicitações / Telegram"],["monitor","Monitoramento Telegram"],["printing","Impressões"],["stock","Baixas de estoque"],["admin","ERP Administrativo"],["network","Monitoramento de rede"],["pdc","Controle PDC"]];
 let values={...defaults},account=null,current="overview",settingsLoaded=false;
 const supervision=document.querySelector(".supervision-archive"),history=document.querySelector(".req-history-section");
 const savedPositions=[supervision,history].map(el=>{if(!el)return null;const marker=document.createComment("central-original-position");el.before(marker);return {el,marker};});
