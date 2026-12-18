@@ -1,9 +1,9 @@
 {
   "schema": 1,
   "channel": "stable",
-  "version": "2.3.0",
-  "filename": "JFSMonitor-2.3.0.exe",
-  "sha256": "bd91c637bcaaa8bf0f07fc68c7c8bb7a7eeb26b6a17996c5c30fc1406e64b2e3",
-  "size": 162481247,
-  "downloadUrl": "https://github.com/Jhonatan-JFS/JFSConnect/releases/download/jfs-monitor-v2.3.0/JFSMonitor-2.3.0.exe"
+  "version": "2.3.1",
+  "filename": "JFSMonitor-2.3.1.exe",
+  "sha256": "c5d936aa0ab167664920051dc4ccf7da03a35ca1079a0ce349e19f5f0b2e8cd4",
+  "size": 162485343,
+  "downloadUrl": "https://github.com/Jhonatan-JFS/JFSConnect/releases/download/jfs-monitor-v2.3.1/JFSMonitor-2.3.1.exe"
 }

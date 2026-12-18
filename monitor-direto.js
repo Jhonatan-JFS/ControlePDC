@@ -101,7 +101,7 @@ function renderTasks(d){
  section.append(make("summary","","Gerenciador de tarefas e aplicativos"));
  if(!Array.isArray(d.processes)){section.append(make("p","jd-muted","Atualize o JFS Monitor e o Hub para utilizar este módulo."));return section;}
  const apps=d.apps||[], processes=d.processes||[];
- section.append(make("p","jd-muted",d.taskControl?"Controle autorizado localmente · "+processes.length+" processos da sessão informados.":"Somente leitura · autorize o controle de aplicativos no Monitor deste PC."));
+ section.append(make("p","jd-muted",d.taskControl?(d.fullProcessControl?"Controle completo de aplicativos ativos · ":"Controle de aplicativos cadastrados · ")+processes.length+" processos da sessão informados.":"Somente leitura · autorize o controle de aplicativos no Monitor deste PC."));
  const select=make("select");option(select,"","Escolha um aplicativo autorizado");
  apps.forEach(a=>option(select,a.id,a.name));
  select.value=taskDrafts.get(d.id)?.app||"";
@@ -109,7 +109,7 @@ function renderTasks(d){
  const launch=make("button","btn btn-soft btn-small","Abrir programa");
  const send=async(action,appId,pid=0,started="")=>{
    if(!d.online||!d.taskControl||!appId){status("Ação não autorizada ou computador indisponível.","error");return;}
-   const name=apps.find(a=>a.id===appId)?.name||"aplicativo";
+   const name=action==="open_app"?(apps.find(a=>a.id===appId)?.name||"aplicativo"):(processes.find(p=>p.pid===pid&&p.started===started)?.name||"processo");
    const warning=action==="kill_app"?"O encerramento forçado pode perder dados. ":action==="close_app"?"Fechamento normal solicitado. ":"";
    if(prompt(warning+"Confirme "+({open_app:"abrir",close_app:"fechar",kill_app:"finalizar"}[action])+" "+name+" em "+d.name+" digitando o nome do computador:")!==d.name)return;
    try{
@@ -120,7 +120,7 @@ function renderTasks(d){
  launch.disabled=!d.online||!d.taskControl||!apps.length;
  launch.addEventListener("click",()=>send("open_app",select.value));
  const appbar=make("div","jd-task-bar");appbar.append(select,launch);
- section.append(make("strong","","Programas cadastrados"),appbar,make("p","jd-muted","Cadastre ou remova os arquivos .exe no Monitor do próprio computador. Não é permitido enviar scripts nem caminhos arbitrários."));
+ section.append(make("strong","","Programas para abertura"),appbar,make("p","jd-muted","Cadastre os arquivos .exe no Monitor do próprio computador para abrir programas. Com controle completo autorizado, os processos ativos podem ser fechados mesmo sem cadastro."));
  const search=make("input");search.type="search";search.placeholder="Buscar processo ou PID";search.setAttribute("aria-label","Buscar processo");
  search.value=taskDrafts.get(d.id)?.search||"";
  const rows=make("div","jd-task-rows");
