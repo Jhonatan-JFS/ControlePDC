@@ -1,0 +1,9 @@
+{
+  "schema": 1,
+  "channel": "stable",
+  "version": "2.3.0",
+  "filename": "JFSMonitor-2.3.0.exe",
+  "sha256": "bd91c637bcaaa8bf0f07fc68c7c8bb7a7eeb26b6a17996c5c30fc1406e64b2e3",
+  "size": 162481247,
+  "downloadUrl": "https://github.com/Jhonatan-JFS/JFSConnect/releases/download/jfs-monitor-v2.3.0/JFSMonitor-2.3.0.exe"
+}

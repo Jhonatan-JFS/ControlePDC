@@ -242,7 +242,23 @@ async function pairing(){
   status("Código gerado. Copie e cole no Monitor Windows.","pending");
  }catch(e){status(e.message,"error");}finally{btn.disabled=false;}
 }
+async function loadOfficialMonitorVersion(){
+ const link=$("jdOfficialDownload");if(!link)return;
+ try {
+  const response=await fetch("./jfs-monitor-version.json",{cache:"no-cache"});
+  if(!response.ok)return;
+  const v=await response.json();
+  if(v.schema!==1||v.channel!=="stable"||typeof v.version!=="string"||!/^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/.test(v.version))return;
+  const name="JFSMonitor-"+v.version+".exe";
+  const page="https://github.com/Jhonatan-JFS/JFSConnect/releases/tag/jfs-monitor-v"+v.version;
+  const url="https://github.com/Jhonatan-JFS/JFSConnect/releases/download/jfs-monitor-v"+v.version+"/"+name;
+  if(v.filename!==name||v.downloadUrl!==url||typeof v.sha256!=="string"||!/^[a-f0-9]{64}$/i.test(v.sha256))return;
+  link.href=page;
+  link.textContent="Baixar JFS Monitor "+v.version+" (Windows)";
+ } catch { /* O link da última versão oficial permanece disponível. */ }
+}
 function init(){
+ loadOfficialMonitorVersion();
  if(!$("jfsDirect"))return;
  const url=new URL(window.location.href);
  if(url.searchParams.get("jfsDirect")==="1" || url.searchParams.get("jfsNetwork")==="1") {
