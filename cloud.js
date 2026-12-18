@@ -1,3 +1,4 @@
+import { initStockCloud } from "./estoque-cloud.js?v=1";
 import { initAccountLifecycle } from "./account-lifecycle.js?v=1";
 import { initializeApp } from "https://www.gstatic.com/firebasejs/13.1.0/firebase-app.js";
 import { getAuth, GoogleAuthProvider, onAuthStateChanged, signInWithPopup, signOut } from "https://www.gstatic.com/firebasejs/13.1.0/firebase-auth.js";
@@ -18,6 +19,7 @@ const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
 initAccountLifecycle(app, auth, {panelId:"pdcAccountPanel"});
 const firestore = getFirestore(app);
+initStockCloud(auth, firestore);
 const ui = window.ControlPDC;
 const TYPES = ["items", "events", "batches", "requests", "requestEvents"];
 let activeUser = null;
@@ -591,3 +593,4 @@ window.addEventListener("offline", () => {
 window.addEventListener("online", () => {
   if (activeUser && !blockedByError) status("Reconectando ao Firebase…", false);
 });
+
