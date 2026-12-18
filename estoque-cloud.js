@@ -17,7 +17,7 @@ function validate(raw){
   if(typeof qty!=="number"||!Number.isFinite(qty)||qty<0.001||qty>999999999||Math.abs(qty*1000-Math.round(qty*1000))>0.0002)throw new Error("Quantidade inválida.");
   const ci=requireText(raw.ci,20,true),cb=requireText(raw.cb,24);
   if(!/^\d{1,20}$/.test(ci)||!/^(?:\d{1,24})?$/.test(cb))throw new Error("CI e CB devem conter somente números.");
-  return {type,date,ci,cb,name:requireText(raw.name,250,true),qty,unit,sector:requireText(raw.sector,120),note:requireText(raw.note,500)};
+  return {type,date,ci,cb,name:requireText(raw.name,250,true),qty,unit};
 }
 export function initStockCloud(auth,db){
   let unsubscribe=null,session=0,uid=null,confirmed=false,last=[];

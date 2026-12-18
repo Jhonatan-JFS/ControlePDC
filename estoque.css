@@ -45,3 +45,25 @@
 @media(max-width:850px){#stockPage .stock-form-grid,#stockPage .stock-filter-grid{grid-template-columns:repeat(2,minmax(0,1fr))}#stockPage .stock-record{grid-template-columns:1fr}#stockPage .stock-row-actions{justify-content:flex-start}}
 @media(max-width:520px){#stockPage .stock-cards{gap:5px}#stockPage .stock-card{padding:9px 6px;gap:5px;align-items:flex-start}#stockPage .stock-card .stock-mark{width:4px;height:30px}#stockPage .stock-card small{font-size:11px}#stockPage .stock-card strong{font-size:18px}#stockPage .stock-panel{padding:10px}#stockPage .stock-form-grid,#stockPage .stock-filter-grid{gap:8px}#stockPage .stock-head{gap:5px}#stockPage .stock-actions button{flex:1 1 auto}}
 @media(max-width:365px){#stockPage .stock-cards,#stockPage .stock-form-grid,#stockPage .stock-filter-grid{grid-template-columns:1fr}#stockPage label.stock-wide{grid-column:1/-1}}
+
+/* Fechamento mensal e consolidação por CI. */
+#stockPage .stock-month{min-width:155px;max-width:240px}
+#stockPage .stock-close-options{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin:12px 0;color:var(--ui-soft);font-size:12px}
+#stockPage .stock-inline{display:flex;align-items:center;gap:8px;cursor:pointer}
+#stockPage .stock-inline input[type=checkbox]{width:17px;height:17px;flex:none;margin:0;padding:0;accent-color:var(--ui-blue)}
+#stockPage .stock-report-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+#stockPage .stock-report-card{background:var(--ui-surface-2);border:1px solid var(--ui-line);border-left:3px solid var(--ui-blue);border-radius:9px;padding:13px;min-width:0}
+#stockPage .stock-report-card[data-type=damage]{border-left-color:var(--ui-red)}
+#stockPage .stock-report-card h4{font-size:15px;margin:0;color:var(--ui-text)}
+#stockPage .stock-report-card p{font-size:12px}
+#stockPage #stockReportMessage{min-height:18px;margin:8px 0 0;overflow-wrap:anywhere}
+#stockPage #stockReportMessage.error{color:var(--ui-red)}
+#stockPage .stock-group-total{display:flex;align-items:center;justify-content:flex-end;gap:12px;flex-wrap:wrap;max-width:350px}
+#stockPage .stock-group-total>strong{font-size:17px;color:var(--ui-blue);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+#stockPage .stock-group-total button{min-height:36px}
+#stockPage .stock-detail-list{grid-column:1/-1;display:grid;gap:6px;margin-top:3px;border-top:1px solid var(--ui-line);padding-top:8px;min-width:0}
+#stockPage .stock-detail-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center;border-radius:6px;background:var(--ui-surface);border:1px solid var(--ui-line);padding:9px;min-width:0}
+#stockPage .stock-detail-row strong{font-size:13px;display:block}
+#stockPage .stock-detail-row small{display:block;color:var(--ui-soft);font-size:12px;overflow-wrap:anywhere}
+@media(max-width:850px){#stockPage .stock-group-total{justify-content:space-between;max-width:none}#stockPage .stock-detail-row{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:650px){#stockPage .stock-report-grid{grid-template-columns:1fr}#stockPage .stock-month{width:100%;max-width:none}#stockPage .stock-close-options{gap:6px}}
