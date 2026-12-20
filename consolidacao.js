@@ -4,8 +4,8 @@
 const $=id=>document.getElementById(id);
 const esc=x=>String(x??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const nav=$("centralNav");
-const defaults={pdc:false,telegram:true,monitor:true,printing:true,designer:true,stock:true,admin:true,network:true};
-const modules=[["telegram","Solicitações / Telegram"],["monitor","Monitoramento Telegram"],["printing","Impressões"],["designer","Estúdio Criativo"],["stock","Baixas de estoque"],["admin","ERP Administrativo"],["network","Monitoramento de rede"],["pdc","Controle PDC"]];
+const defaults={pdc:false,telegram:true,monitor:true,printing:true,stock:true,admin:true,network:true};
+const modules=[["telegram","Solicitações / Telegram"],["monitor","Monitoramento Telegram"],["printing","Impressões"],["stock","Baixas de estoque"],["admin","ERP Administrativo"],["network","Monitoramento de rede"],["pdc","Controle PDC"]];
 let values={...defaults},account=null,current="overview",settingsLoaded=false;
 const supervision=document.querySelector(".supervision-archive"),history=document.querySelector(".req-history-section");
 const savedPositions=[supervision,history].map(el=>{if(!el)return null;const marker=document.createComment("central-original-position");el.before(marker);return {el,marker};});
@@ -29,7 +29,7 @@ function update(){
 }
 document.addEventListener("click",e=>{const el=e.target.closest("[data-central-go]");if(el)go(el.dataset.centralGo);});
 $("centralModuleSettings").addEventListener("change",e=>{const key=e.target.dataset.centralModule;if(!Object.hasOwn(values,key)||!settingsLoaded)return;values={...values,[key]:e.target.checked};update();window.CentralWorkspace.settingsStatus("Salvando preferências…");window.dispatchEvent(new CustomEvent("central-settings-change",{detail:{...values}}));});
-window.CentralWorkspace={pageChanged(next){current=next;if(next==="designer")window.PDCDesigner?.refresh();expand(false);if(next==="monitor")renderReport();},setAccount(uid){window.PDCDesigner?.setAccount(uid);pdcAccount(uid);account=uid;settingsLoaded=false;values={...defaults};update();reportResult=null;renderReport();},applySettings(remote){if(!account)return;values={...defaults};for(const key of Object.keys(defaults))if(typeof remote[key]==="boolean")values[key]=remote[key];settingsLoaded=true;update();this.settingsStatus("Preferências sincronizadas.");},settingsStatus(msg,error=false){$("centralSettingsStatus").textContent=msg;$("centralSettingsStatus").classList.toggle("error",error);}};
+window.CentralWorkspace={pageChanged(next){current=next;expand(false);if(next==="monitor")renderReport();},setAccount(uid){pdcAccount(uid);account=uid;settingsLoaded=false;values={...defaults};update();reportResult=null;renderReport();},applySettings(remote){if(!account)return;values={...defaults};for(const key of Object.keys(defaults))if(typeof remote[key]==="boolean")values[key]=remote[key];settingsLoaded=true;update();this.settingsStatus("Preferências sincronizadas.");},settingsStatus(msg,error=false){$("centralSettingsStatus").textContent=msg;$("centralSettingsStatus").classList.toggle("error",error);}};
 const kinds={preco:"Alterações de preços",produto:"Produtos novos",validade_abaixou:"Validades — Colocação",validade_retornou:"Validades — Retirada"};
 const today=()=>{const d=new Date(),pad=n=>String(n).padStart(2,"0");return d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate());};
 let category="preco",type="all",from=today(),fromTime="00:00",reportResult=null,busy=false,configOpen=false,notice="",error=false;
@@ -171,5 +171,4 @@ window.addEventListener("tg-connection-changed",()=>{if(!busy){reportResult=null
 window.addEventListener("tg-groups-updated",()=>{if(!busy)renderReport();});
 update();go("overview");renderReport();
 })();
-
 
