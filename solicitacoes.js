@@ -114,7 +114,7 @@
       </section>`;
     }).join('')||'<p class="req-muted">Nenhuma solicitação registrada ainda.</p>';
   }
-  function changePage(next){if(next==='requests'){next='telegram';window.TelegramRouting?.openCompose?.();}for(const [id,key] of [['pdcPage','pdc'],['telegramPage','telegram'],['monitorPage','monitor'],['printingPage','printing'],['stockPage','stock'],['overviewPage','overview'],['settingsPage','settings'],['supervisionPage','supervision']]){const el=$(id);if(el)el.hidden=key==='monitor'?next!=='monitor'&&next!=='network':next!==key;}const legacy=$('requestsPage');if(legacy)legacy.hidden=true;if(next==='monitor'||next==='network'){window.TelegramConnector?.renderMonitor?.();document.getElementById(next==='network'?'monitorRedeTab':'monitorTelegramTab')?.click();}window.CentralWorkspace?.pageChanged?.(next);document.querySelectorAll('[data-page]').forEach(b=>{b.classList.toggle('active',b.dataset.page===next);b.setAttribute('aria-current',b.dataset.page===next?'page':'false');});window.scrollTo({top:0,behavior:'instant'});}
+  function changePage(next){if(next==='requests'){next='telegram';window.TelegramRouting?.openCompose?.();}for(const [id,key] of [['pdcPage','pdc'],['telegramPage','telegram'],['monitorPage','monitor'],['printingPage','printing'],['stockPage','stock'],['designerPage','designer'],['overviewPage','overview'],['settingsPage','settings'],['supervisionPage','supervision']]){const el=$(id);if(el)el.hidden=key==='monitor'?next!=='monitor'&&next!=='network':next!==key;}const legacy=$('requestsPage');if(legacy)legacy.hidden=true;if(next==='monitor'||next==='network'){window.TelegramConnector?.renderMonitor?.();document.getElementById(next==='network'?'monitorRedeTab':'monitorTelegramTab')?.click();}window.CentralWorkspace?.pageChanged?.(next);document.querySelectorAll('[data-page]').forEach(b=>{b.classList.toggle('active',b.dataset.page===next);b.setAttribute('aria-current',b.dataset.page===next?'page':'false');});window.scrollTo({top:0,behavior:'instant'});}
   function bind(){
     $('supModel').innerHTML='<option value="all">Todos os modelos</option>'+Object.entries(models).map(([k,m])=>`<option value="${k}">${escapeHtml(m.name)}</option>`).join('');
     document.querySelectorAll('[data-page]').forEach(el=>el.addEventListener('click',()=>changePage(el.dataset.page)));
@@ -159,4 +159,5 @@
   }
   bind();core.onWorkspaceChange(renderSupervision);renderSupervision();
 })();
+
 
