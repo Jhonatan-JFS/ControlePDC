@@ -4,9 +4,21 @@
 const $=id=>document.getElementById(id);
 const esc=x=>String(x??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const nav=$("centralNav");
-const defaults={pdc:false,telegram:true,monitor:true,printing:true,stock:true,admin:true,network:true};
-const modules=[["telegram","Solicitações / Telegram"],["monitor","Monitoramento Telegram"],["printing","Impressões"],["stock","Baixas de estoque"],["admin","ERP Administrativo"],["network","Monitoramento de rede"],["pdc","Controle PDC"]];
-let values={...defaults},account=null,current="overview",settingsLoaded=false;
+const defaults={pdc:false,telegram:true,supervision:true,monitor:true,printing:true,stock:true,admin:true,human:true,network:true};
+const modules=[["telegram","Solicitações / Telegram"],["supervision","Supervisão / histórico"],["monitor","Monitoramento Telegram"],["printing","Impressões"],["stock","Baixas de estoque"],["admin","ERP Administrativo"],["human","JFS Human"],["network","Monitoramento de rede"],["pdc","Controle PDC"]];
+const names=new Map(modules),defaultOrder=modules.map(([key])=>key);
+function normalizeOrder(raw){
+  const valid=Array.isArray(raw)?raw.filter(key=>names.has(key)):[];
+  return [...new Set([...valid,...defaultOrder])];
+}
+function normalizeSettings(remote,rawOrder){
+  const modules={...defaults};
+  for(const key of defaultOrder)if(typeof remote?.[key]==="boolean")modules[key]=remote[key];
+  return {modules,order:normalizeOrder(rawOrder)};
+}
+let values={...defaults},order=[...defaultOrder],account=null,current="overview",settingsLoaded=false,saving=false;
+let remoteSettings=normalizeSettings(),drag=null;
+const settingsList=$("centralModuleSettings"),navList=nav.querySelector(".central-nav-scroll");
 const supervision=document.querySelector(".supervision-archive"),history=document.querySelector(".req-history-section");
 const savedPositions=[supervision,history].map(el=>{if(!el)return null;const marker=document.createComment("central-original-position");el.before(marker);return {el,marker};});
 const button=key=>nav.querySelector('[data-page="'+key+'"]');
@@ -19,17 +31,135 @@ document.addEventListener("click",e=>{if(!nav.contains(e.target))expand(false);}
 document.addEventListener("keydown",e=>{if(e.key==="Escape"){expand(false);if(nav.contains(document.activeElement))$("centralMenuToggle").focus();}});
 nav.addEventListener("focusin",e=>{if(e.target!==$("centralMenuToggle")&&e.target.matches(":focus-visible"))expand(true);});
 nav.addEventListener("focusout",e=>{if(e.relatedTarget&&!nav.contains(e.relatedTarget))expand(false);});
+const moduleElement=key=>button(key)||nav.querySelector('[data-module="'+key+'"]');
+const isVisible=key=>!!values[key]&&(key!=="supervision"||(!values.pdc&&values.telegram));
+const sameOrder=(a,b)=>a.length===b.length&&a.every((key,i)=>key===b[i]);
+const sameSettings=next=>sameOrder(order,next.order)&&defaultOrder.every(key=>values[key]===next.modules[key]);
+function renderSettings(){
+  const disabled=!settingsLoaded||saving;
+  settingsList.innerHTML=order.map(key=>{
+    const name=names.get(key),note=key==="supervision"&&values[key]&&!isVisible(key)
+      ?(values.pdc?"Disponível dentro do Controle PDC.":"Ative Solicitações para exibir este atalho."):"";
+    return '<div class="central-setting-row" data-module-row="'+key+'"><button type="button" class="central-reorder-handle" data-reorder="'+key+'" aria-label="'+esc("Reordenar "+name)+'" title="Arraste ou use as setas do teclado"'+(disabled?' disabled':'')+'><svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><circle cx="9" cy="5" r="1.5"/><circle cx="15" cy="5" r="1.5"/><circle cx="9" cy="12" r="1.5"/><circle cx="15" cy="12" r="1.5"/><circle cx="9" cy="19" r="1.5"/><circle cx="15" cy="19" r="1.5"/></svg></button><label><input type="checkbox" data-central-module="'+key+'"'+(values[key]?' checked':'')+(disabled?' disabled':'')+'><span>'+esc(name)+(note?'<small>'+esc(note)+'</small>':'')+'</span></label></div>';
+  }).join("");
+}
 function update(){
-  for(const [key] of modules){const el=key==="admin"?nav.querySelector('[data-module="admin"]'):button(key);if(el)el.hidden=!values[key];}
-  button("supervision").hidden=values.pdc||!values.telegram;
+  for(const key of order){
+    const el=moduleElement(key);
+    if(el){el.hidden=!isVisible(key);navList.append(el);}
+  }
   for(const item of savedPositions){if(!item)continue;if(values.pdc)item.marker.after(item.el);else $("centralSupervision").append(item.el);}
-  $("centralQuickLinks").innerHTML=modules.filter(([key])=>values[key]).map(([key,name])=>{const icon=(key==="admin"?nav.querySelector('[data-module="admin"]'):button(key))?.querySelector("svg")?.outerHTML||"";return key==="admin"?'<a href="./administrativo/">'+icon+'<span>'+esc(name)+'</span></a>':'<button type="button" data-central-go="'+key+'">'+icon+'<span>'+esc(name)+'</span></button>';}).join("");
-  $("centralModuleSettings").innerHTML=modules.map(([key,name])=>'<label class="central-setting-row"><input type="checkbox" data-central-module="'+key+'"'+(values[key]?' checked':'')+(!settingsLoaded?' disabled':'')+'> '+esc(name)+'</label>').join("");
-  if((Object.hasOwn(values,current)&&!values[current])||(current==="supervision"&&(values.pdc||!values.telegram)))go("overview");
+  $("centralQuickLinks").innerHTML=order.filter(isVisible).map(key=>{
+    const el=moduleElement(key),icon=el?.querySelector("svg")?.outerHTML||"",name=esc(names.get(key));
+    return el?.tagName==="A"?'<a href="'+esc(el.getAttribute("href"))+'">'+icon+'<span>'+name+'</span></a>':'<button type="button" data-central-go="'+key+'">'+icon+'<span>'+name+'</span></button>';
+  }).join("");
+  renderSettings();
+  if(names.has(current)&&!isVisible(current))go("overview");
+}
+let restoreFocus=null;
+function persist(change,focus){
+  if(!settingsLoaded||saving)return;
+  restoreFocus=focus;saving=true;update();
+  window.CentralWorkspace.settingsStatus("Salvando preferências…");
+  window.dispatchEvent(new CustomEvent("central-settings-change",{detail:change}));
+}
+function restoreSettingFocus(){
+  if(restoreFocus&&current==="settings"&&(document.activeElement===document.body||settingsList.contains(document.activeElement)))
+    settingsList.querySelector(restoreFocus)?.focus({preventScroll:true});
+  restoreFocus=null;
 }
 document.addEventListener("click",e=>{const el=e.target.closest("[data-central-go]");if(el)go(el.dataset.centralGo);});
-$("centralModuleSettings").addEventListener("change",e=>{const key=e.target.dataset.centralModule;if(!Object.hasOwn(values,key)||!settingsLoaded)return;values={...values,[key]:e.target.checked};update();window.CentralWorkspace.settingsStatus("Salvando preferências…");window.dispatchEvent(new CustomEvent("central-settings-change",{detail:{...values}}));});
-window.CentralWorkspace={pageChanged(next){current=next;expand(false);if(next==="monitor")renderReport();},setAccount(uid){pdcAccount(uid);account=uid;settingsLoaded=false;values={...defaults};update();reportResult=null;renderReport();},applySettings(remote){if(!account)return;values={...defaults};for(const key of Object.keys(defaults))if(typeof remote[key]==="boolean")values[key]=remote[key];settingsLoaded=true;update();this.settingsStatus("Preferências sincronizadas.");},settingsStatus(msg,error=false){$("centralSettingsStatus").textContent=msg;$("centralSettingsStatus").classList.toggle("error",error);}};
+settingsList.addEventListener("change",e=>{
+  const key=e.target.dataset.centralModule;
+  if(!names.has(key)||!settingsLoaded||saving)return;
+  cancelDrag();values={...values,[key]:e.target.checked};
+  persist({modules:{[key]:values[key]}},'[data-central-module="'+key+'"]');
+});
+function moveWithKeyboard(key,command){
+  const from=order.indexOf(key),to=command==="Home"?0:command==="End"?order.length-1:from+(command==="ArrowUp"?-1:1);
+  if(to<0||to>=order.length||from===to)return;
+  const next=[...order];next.splice(to,0,next.splice(from,1)[0]);order=next;
+  persist({moduleOrder:[...order]},'[data-reorder="'+key+'"]');
+}
+settingsList.addEventListener("keydown",e=>{
+  const handle=e.target.closest("[data-reorder]");
+  if(!handle||!settingsLoaded||saving||!["ArrowUp","ArrowDown","Home","End"].includes(e.key))return;
+  e.preventDefault();moveWithKeyboard(handle.dataset.reorder,e.key);
+});
+function moveDraggedRow(y){
+  if(!drag)return;
+  const rows=[...settingsList.querySelectorAll("[data-module-row]")],row=drag.row;
+  const target=rows.find(el=>el!==row&&y<el.getBoundingClientRect().top+el.getBoundingClientRect().height/2)||null;
+  if(row.nextElementSibling!==target)settingsList.insertBefore(row,target);
+}
+function scrollWhileDragging(){
+  if(!drag)return;
+  if(drag.moved){
+    const y=drag.y,edge=56,delta=y<edge?-Math.ceil((edge-y)/5):y>window.innerHeight-edge?Math.ceil((y-window.innerHeight+edge)/5):0;
+    if(delta){window.scrollBy(0,Math.max(-22,Math.min(22,delta)));moveDraggedRow(y);}
+  }
+  drag.frame=requestAnimationFrame(scrollWhileDragging);
+}
+function cancelDrag(){
+  if(!drag)return;
+  const {id,frame,row}=drag;drag=null;
+  cancelAnimationFrame(frame);row.classList.remove("is-dragging");
+  settingsList.classList.remove("is-reordering");
+  if(settingsList.hasPointerCapture(id))settingsList.releasePointerCapture(id);
+  renderSettings();
+}
+settingsList.addEventListener("pointerdown",e=>{
+  const handle=e.target.closest("[data-reorder]");
+  if(!handle||handle.disabled||drag||e.button!==0||!e.isPrimary)return;
+  e.preventDefault();
+  handle.focus({preventScroll:true});
+  const row=handle.closest("[data-module-row]");
+  drag={id:e.pointerId,row,key:handle.dataset.reorder,startY:e.clientY,y:e.clientY,moved:false,frame:0};
+  row.classList.add("is-dragging");settingsList.classList.add("is-reordering");
+  settingsList.setPointerCapture(e.pointerId);drag.frame=requestAnimationFrame(scrollWhileDragging);
+});
+settingsList.addEventListener("pointermove",e=>{
+  if(!drag||e.pointerId!==drag.id)return;
+  drag.y=e.clientY;
+  if(Math.abs(drag.y-drag.startY)>3)drag.moved=true;
+  if(drag.moved)moveDraggedRow(drag.y);
+});
+settingsList.addEventListener("pointerup",e=>{
+  if(!drag||e.pointerId!==drag.id)return;
+  if(drag.moved)moveDraggedRow(e.clientY);
+  const next=[...settingsList.querySelectorAll("[data-module-row]")].map(row=>row.dataset.moduleRow),key=drag.key;
+  cancelDrag();
+  if(!sameOrder(order,next)){
+    order=next;persist({moduleOrder:[...order]},'[data-reorder="'+key+'"]');
+  }else settingsList.querySelector('[data-reorder="'+key+'"]')?.focus({preventScroll:true});
+});
+for(const event of ["pointercancel","lostpointercapture"])settingsList.addEventListener(event,e=>{if(drag?.id===e.pointerId)cancelDrag();});
+window.addEventListener("blur",cancelDrag);
+document.addEventListener("keydown",e=>{if(e.key==="Escape")cancelDrag();});
+window.CentralWorkspace={
+  pageChanged(next){current=next;expand(false);if(next!=="settings")cancelDrag();if(next==="monitor")renderReport();},
+  setAccount(uid){
+    pdcAccount(uid);cancelDrag();account=uid;settingsLoaded=false;saving=false;restoreFocus=null;
+    remoteSettings=normalizeSettings();values={...remoteSettings.modules};order=[...remoteSettings.order];
+    update();reportResult=null;renderReport();this.settingsStatus(uid?"Carregando preferências…":"Entre com Google para personalizar os módulos.");
+  },
+  applySettings(remote,rawOrder){
+    if(!account)return;
+    remoteSettings=normalizeSettings(remote,rawOrder);
+    if(saving)return;
+    const changed=!settingsLoaded||!sameSettings(remoteSettings);
+    settingsLoaded=true;
+    if(changed){cancelDrag();values={...remoteSettings.modules};order=[...remoteSettings.order];update();}
+    this.settingsStatus("Preferências sincronizadas.");
+  },
+  finishSettingsSave(remote,rawOrder,err){
+    if(!account||!saving)return;
+    if(!err)remoteSettings=normalizeSettings(remote,rawOrder);
+    saving=false;values={...remoteSettings.modules};order=[...remoteSettings.order];update();restoreSettingFocus();
+    this.settingsStatus(err?"Não foi possível salvar: "+err:"Preferências sincronizadas.",!!err);
+  },
+  settingsStatus(msg,error=false){$("centralSettingsStatus").textContent=msg;$("centralSettingsStatus").classList.toggle("error",error);}
+};
 const kinds={preco:"Alterações de preços",produto:"Produtos novos",validade_abaixou:"Validades — Colocação",validade_retornou:"Validades — Retirada"};
 const today=()=>{const d=new Date(),pad=n=>String(n).padStart(2,"0");return d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate());};
 let category="preco",type="all",from=today(),fromTime="00:00",reportResult=null,busy=false,configOpen=false,notice="",error=false;

@@ -521,11 +521,35 @@ document.addEventListener("click",event=>{
   if(event.target.closest("#tgCloudUseLocal"))tgResolveConflict(true);
 });
 
-let centralUnsubscribe=null,centralUid=null;
-window.addEventListener('central-settings-change',async e=>{const uid=activeUser?.uid;if(!uid||uid!==centralUid)return;try{const ref=doc(firestore,'users',uid,'settings','centralWorkspace');const values=e.detail;await runTransaction(firestore,async tx=>{tx.set(ref,{version:1,modules:values},{merge:true});});if(activeUser?.uid===uid)window.CentralWorkspace?.settingsStatus('Preferências sincronizadas.');}catch(err){window.CentralWorkspace?.settingsStatus('Não foi possível salvar: '+(err.code||err.message),true);}});
+let centralUnsubscribe=null,centralUid=null,centralGeneration=0;
+window.addEventListener("central-settings-change",async e=>{
+  const uid=activeUser?.uid,generation=centralGeneration;
+  if(!uid||uid!==centralUid){window.CentralWorkspace?.finishSettingsSave(null,null,"Entre novamente com Google.");return;}
+  const change=e.detail;
+  try{
+    const ref=doc(firestore,"users",uid,"settings","centralWorkspace");
+    const saved=await runTransaction(firestore,async tx=>{
+      const snap=await tx.get(ref);
+      if(centralGeneration!==generation||activeUser?.uid!==uid)throw new Error("A conta mudou.");
+      const previous=snap.data()||{},patch={version:2};
+      if(change.modules)patch.modules={...change.modules};
+      if(Array.isArray(change.moduleOrder))patch.moduleOrder=[...change.moduleOrder];
+      tx.set(ref,patch,{merge:true});
+      return {modules:{...previous.modules,...patch.modules},moduleOrder:patch.moduleOrder??previous.moduleOrder};
+    });
+    if(centralGeneration===generation&&activeUser?.uid===uid)window.CentralWorkspace?.finishSettingsSave(saved.modules,saved.moduleOrder);
+  }catch(err){
+    if(centralGeneration===generation&&activeUser?.uid===uid)window.CentralWorkspace?.finishSettingsSave(null,null,err.code||err.message);
+  }
+});
 onAuthStateChanged(auth, user => {
-  centralUnsubscribe?.();centralUnsubscribe=null;centralUid=user?.uid||null;window.CentralWorkspace?.setAccount(centralUid);window.dispatchEvent(new CustomEvent("jfs-printer-visibility",{detail:{uid:centralUid,keys:[],ready:false}}));
-  if(user){const uid=user.uid;centralUnsubscribe=onSnapshot(doc(firestore,'users',uid,'settings','centralWorkspace'),snap=>{if(centralUid===uid){window.CentralWorkspace?.applySettings(snap.data()?.modules||{});window.dispatchEvent(new CustomEvent("jfs-printer-visibility",{detail:{uid,keys:snap.data()?.hiddenPrinters||[],ready:true}}));}},err=>window.CentralWorkspace?.settingsStatus('Configurações indisponíveis: '+err.code,true));}
+  centralUnsubscribe?.();centralUnsubscribe=null;const generation=++centralGeneration;centralUid=user?.uid||null;window.CentralWorkspace?.setAccount(centralUid);window.dispatchEvent(new CustomEvent("jfs-printer-visibility",{detail:{uid:centralUid,keys:[],ready:false}}));
+  if(user){const uid=user.uid;centralUnsubscribe=onSnapshot(doc(firestore,"users",uid,"settings","centralWorkspace"),snap=>{
+    if(centralGeneration!==generation||centralUid!==uid)return;
+    const data=snap.data()||{};
+    window.CentralWorkspace?.applySettings(data.modules||{},data.moduleOrder);
+    window.dispatchEvent(new CustomEvent("jfs-printer-visibility",{detail:{uid,keys:data.hiddenPrinters||[],ready:true}}));
+  },err=>{if(centralGeneration===generation)window.CentralWorkspace?.settingsStatus("Configurações indisponíveis: "+err.code,true);});}
   stopWatching();
   tgStopCloud();
   if (!user) {
