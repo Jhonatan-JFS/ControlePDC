@@ -152,7 +152,7 @@
   // Separação aprovada: uma linha em branco entre produtos, sem separar CI e CB.
   switch(id){
    case "cadastro":return "Por favor, cadastrar:\n"+text.join("\n\n");
-   case "cadastroNFe":return "Por favor, cadastrar:\nEmpresa "+val(d.company)+"; NF-e: "+val(d.nfeNumber)+".\n"+text.join("\n\n");
+   case "cadastroNFe":return "Por favor, cadastrar:\nEmpresa "+val(d.company)+"; NF-e: "+val(d.nfeNumber)+"; Série: "+val(d.nfeSeries)+".\n"+text.join("\n\n");
    case "grade":return "Por favor, cadastrar na grade do CI "+val(d.rootCI)+" - "+val(d.rootName)+".\n"+text.join("\n\n");
    case "cb":return "Por favor, atualizar CB:\n"+text.join("\n\n");
    case "desmembrar":return "Por favor, desmembrar em "+(d.unit==="Personalizado"?val(d.customUnit):d.unit)+(val(d.qty)?" ("+val(d.qty)+")":"")+":\n"+text.join("\n────────\n");
@@ -186,6 +186,7 @@
   if(id==="cadastroNFe"){
     if(!val(d.company))return "Informe o nome da empresa.";
     if(!val(d.nfeNumber))return "Informe o número da nota fiscal (NF-e).";
+    if(!val(d.nfeSeries))return "Informe a série da NF-e.";
     if(!Array.isArray(d.rows)||!d.rows.length||d.rows.some(r=>!val(r.name)))return "Informe o nome de cada produto ou remova as linhas vazias.";
     if(d.rows.some(r=>val(r.sale)&&formatMoney(r.sale)===null))return "Verifique os valores de venda: use números positivos.";
     return "";
@@ -222,7 +223,7 @@
   const meta=catalog[id];if(!meta)return '<p class="req-warning">Modelo indisponível.</p>';
   let extras=select(d,"category","Categoria no Controle PDC",[["increase","Aumento"],["decrease","Redução"],["new","Novo"],["promo","Promoção"],["other","Outros"]]);
   if(id==="grade")extras+=field(d,"rootCI","CI principal")+field(d,"rootName","Nome da grade");
-  if(id==="cadastroNFe")extras+=field(d,"company","Nome da empresa",{wide:true})+field(d,"nfeNumber","Número da NF-e",{wide:true,inputmode:"numeric"});
+  if(id==="cadastroNFe")extras+=field(d,"company","Nome da empresa",{wide:true})+field(d,"nfeNumber","Número da NF-e",{inputmode:"numeric"})+field(d,"nfeSeries","Série",{inputmode:"numeric"});
   if(id==="desmembrar")extras+=select(d,"unit","Unidade",[["Un","Un."],["Metro","Metro"],["1/2 Metro","1/2 Metro"],["Personalizado","Personalizado"]])+field(d,"qty","Quantidade (opcional)")+(d.unit==="Personalizado"?field(d,"customUnit","Nome da unidade"):"");
   if(id==="ean")extras+=select(d,"eanMode","Código a adicionar no EAN",[["CI","CI"],["CB","CB"]]);
   const extra='<div class="req-fields">'+extras+'</div>';

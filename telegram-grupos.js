@@ -365,7 +365,7 @@
       d.rows[i][key]=el.value;
     }else if(el.dataset.tgField!==undefined){
       const key=el.dataset.tgField;
-      if(!["ci","cb","name","rootCI","rootName","unit","qty","customUnit","eanMode","oldName","newName","cost","sale","memo","category","company","nfeNumber","userAction"].includes(key))return;
+      if(!["ci","cb","name","rootCI","rootName","unit","qty","customUnit","eanMode","oldName","newName","cost","sale","memo","category","company","nfeNumber","nfeSeries","userAction"].includes(key))return;
       d[key]=el.value;
       if(["unit","eanMode","userAction"].includes(key)){store();renderCompose();return;}
     }else return;
