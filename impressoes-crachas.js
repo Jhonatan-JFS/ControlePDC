@@ -48,7 +48,7 @@
       tabs.querySelectorAll("button").forEach(button=>button.setAttribute("aria-pressed",String(button===tab)));
       if(!loaded){
         loaded=true;
-        frame.src="./impressoes-crachas.html?v=1";
+        frame.src="./impressoes-crachas.html?v=2";
       }
     }else{
       panel.hidden=true;

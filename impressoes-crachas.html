@@ -188,7 +188,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         <p id="formatHelp" class="hint">Digite a senha numérica. Aceita de 1 a 24 dígitos, inclusive 4.</p>
       </div>
       <div id="qrFields" class="custom-panel" hidden>
-        <div class="field"><label for="qrUser">Número do usuário</label><input id="qrUser" type="text" inputmode="numeric" autocomplete="off" spellcheck="false" maxlength="12" placeholder="Número do usuário"></div>
+        <div class="field"><label for="qrUser">Número do usuário</label><input id="qrUser" type="text" inputmode="numeric" autocomplete="off" spellcheck="false" maxlength="12" placeholder="Número do usuário" aria-describedby="qrUserError"><div id="qrUserError" class="error" role="alert" hidden></div></div>
         <div class="field"><label for="qrSeparator">Comando entre usuário e senha</label><select id="qrSeparator"><option value="cr">Enter (CR) — recomendado</option><option value="lf">Enter (LF) — alternativa</option><option value="tab">Tab — alternativa</option></select></div>
         <div class="field"><label class="check-label" for="qrFinal"><input id="qrFinal" type="checkbox"> Enviar Enter no final da senha</label><p class="hint">Deixe desmarcado se o leitor já envia Enter ao terminar a leitura.</p></div>
         <div class="qr-test-note">Experimente primeiro no Bloco de Notas. O leitor pode interpretar CR, LF ou Tab de forma diferente.</div>
@@ -198,7 +198,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         <input id="password" type="password" inputmode="numeric" autocomplete="new-password" spellcheck="false" autocapitalize="off" maxlength="24" placeholder="Digite a senha" aria-describedby="formatHelp error">
         <div id="error" class="error" role="alert"></div>
       </div>
-      <button id="add" class="primary full" type="submit">Adicionar à impressão</button>
+      <button id="add" class="primary full" type="button">Adicionar à impressão</button>
     </form>
     <hr class="rule">
     <p class="note"><strong>Tamanho real:</strong> 86 × 54 mm por crachá. No diálogo de impressão, use A4, escala de 100% e sem cabeçalhos/rodapés.</p>
@@ -391,7 +391,13 @@ function qrPayload(user,pass){const sep=separator();return user+sep+pass+(qrFina
 function cleanText(value){return value.normalize('NFC').trim().replace(/\s+/g,' ').toLocaleUpperCase('pt-BR');}
 function syncFinish(){const kind=Object.hasOwn(FINISHES,finishInput.value)?finishInput.value:'silver';$('#finishSwatch').setAttribute('data-finish',kind);$('#finishText').textContent=FINISHES[kind].label;}
 function resetCustom(){nameInput.value='';roleInput.value='';qrUser.value='';}
-function setError(msg='',field=password){ $('#error').textContent=msg;[password,nameInput,roleInput,qrUser].forEach(el=>el.setAttribute('aria-invalid',msg&&el===field?'true':'false')); }
+function setError(msg='',field=password){
+  const userError=field===qrUser&&!!msg;
+  $('#qrUserError').textContent=userError?msg:'';
+  $('#qrUserError').hidden=!userError;
+  $('#error').textContent=userError?'':msg;
+  [password,nameInput,roleInput,qrUser].forEach(el=>el.setAttribute('aria-invalid',msg&&el===field?'true':'false'));
+}
 function syncForm(){
   const ean=format.value==='ean13';password.maxLength=ean?13:24;$('#qrFields').hidden=format.value!=='qr';syncFinish();
   $('#formatHelp').textContent=ean?'Digite 13 números, incluindo o dígito verificador.':'Digite a senha numérica. Aceita de 1 a 24 dígitos, inclusive 4.';
@@ -433,7 +439,7 @@ function buildPrintSheet(){
     });
   }
 }
-$('#badgeForm').addEventListener('submit',e=>{
+function addBadge(e){
   e.preventDefault();setError();
   const name=cleanText(nameInput.value),role=cleanText(roleInput.value);
   if(!name){setError('Informe o nome do colaborador.',nameInput);nameInput.focus();return;}
@@ -460,6 +466,15 @@ $('#badgeForm').addEventListener('submit',e=>{
     render();nameInput.focus();
   }catch(err){
     value='';setError(err.message);password.focus();
+  }
+}
+// In the sandboxed iframe, native form submission is intentionally blocked.
+// Use a direct click handler and preserve Enter on text inputs without submitting.
+$('#add').addEventListener('click',addBadge);
+$('#badgeForm').addEventListener('submit',addBadge);
+$('#badgeForm').addEventListener('keydown',e=>{
+  if(e.key==='Enter'&&!e.isComposing&&e.target.matches('input:not([type=checkbox])')){
+    e.preventDefault();if(!e.repeat)addBadge(e);
   }
 });
 password.addEventListener('input',()=>setError());
