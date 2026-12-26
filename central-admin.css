@@ -1,0 +1,13 @@
+dialog.pdc-admin{color-scheme:light;box-sizing:border-box;width:min(630px,94vw);max-height:86dvh;margin:auto;padding:20px;border:0;border-radius:18px;background:#f6f9fe;color:#172d4a;box-shadow:0 20px 80px #031d4540;font:15px/1.45 system-ui;overflow:auto;overflow-wrap:anywhere}
+.pdc-admin::backdrop{background:#07173599}
+.pdc-admin header{position:sticky;top:-20px;z-index:1;display:flex;align-items:center;justify-content:space-between;background:#f6f9fe;padding:12px 0;font-size:19px}
+.pdc-admin :is(fieldset,li){min-width:0;margin:12px 0;padding:14px;border:1px solid #d6e1f0;border-radius:12px;background:white}
+.pdc-admin ul{padding:0;list-style:none}
+.pdc-admin :is(label,small,strong,summary){display:block;color:#1d548f;margin:5px 0}
+.pdc-admin p{white-space:pre-wrap;margin:5px 0;color:#364d67}
+.pdc-admin :is(input:not([type=checkbox]),select,textarea){display:block;width:100%;box-sizing:border-box;background:white;border:1px solid #bccde0;padding:9px;border-radius:8px;color:#172d4a;margin:7px 0;font:inherit}
+.pdc-admin input[type=checkbox]{width:auto;margin-right:8px}
+.pdc-admin button,#pdcAccountPanel button{background:#185da8;color:white;border:0;border-radius:8px;padding:9px 12px;cursor:pointer;margin:4px 5px 4px 0}
+.pdc-admin button:disabled{opacity:.55}
+.pdc-admin details button{background:#ac303a}
+.pdc-admin [hidden]{display:none!important}

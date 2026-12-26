@@ -3,7 +3,7 @@ service cloud.firestore {
   match /databases/{database}/documents {
     function lifecycleAllows(uid) {
       let path = /databases/$(database)/documents/_pdcAccountLifecycle/$(uid);
-      return !exists(path) || !(get(path).data.state in ['deleting', 'deleted']);
+      return !exists(path) || (get(path).data.state == 'active' && !get(path).data.get('blocked',false) && !get(path).data.get('busy',false) && request.auth.token.auth_time > get(path).data.get('after',0));
     }
     match /users/{userId}/{document=**} {
       allow read, write: if request.auth != null && request.auth.uid == userId && lifecycleAllows(userId);
