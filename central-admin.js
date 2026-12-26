@@ -49,15 +49,16 @@ export function releases(items){
   display(items,d);
   d.append(button("Entendido",()=>d.close()));
 }
-function editor(call){
-  const d=dialog("Publicar atualização"),version=el("input"),rows=el("div");
+function editor(call,uid){
+  const d=dialog(call?"Publicar atualização":"Preparar aviso"),version=el("input"),rows=el("div");
   version.placeholder="Versão (ex. 1.2.0)";version.maxLength=40;
-  function add(){
+  function add(saved){
     if(rows.children.length>=30)return;
     const row=el("fieldset"),type=choose(Object.fromEntries(types.map(t=>[t,t])),types[0]);
     const title=el("input"),desc=el("textarea");
     title.placeholder="Título da alteração";title.maxLength=100;
     desc.placeholder="Descrição da alteração";desc.rows=3;desc.maxLength=900;
+    if(saved){type.value=saved.type;title.value=saved.title;desc.value=saved.description}
     row.read=()=>({type:type.value,title:title.value.trim(),description:desc.value.trim()});
     row.draggable=true;
     row.ondragstart=e=>{if(e.target!==row)return;e.dataTransfer.setData("text/plain","item");rows.moving=row};
@@ -78,13 +79,24 @@ function editor(call){
     if(!post.version||post.items.some(i=>!i.title||!i.description))throw Error("Preencha a versão e todos os títulos e descrições.");
     return post;
   }
-  add();
+  const key="controle-pdc-v1-draft-"+uid;
+  let draft;
+  if(!call){
+    try{draft=JSON.parse(localStorage.getItem(key))}catch{}
+    d.append(el("p","Rascunho privado neste navegador. Exporte o JSON para incluir o aviso na próxima versão do site."));
+  }
+  if(draft?.items?.length&&Array.isArray(draft.items)){
+    version.value=draft.version;draft.items.slice(0,30).forEach(add);
+  }else add();
   d.append(version,rows,button("+ Adicionar alteração",add),button("Prévia",()=>releases([{...read(),at:Date.now()}])),
-    button("Publicar",async()=>{
+    ...(!call?[button("Salvar rascunho",()=>{
+      localStorage.setItem(key,JSON.stringify({version:version.value,items:Array.from(rows.children,r=>r.read())}));
+      alert("Rascunho salvo neste navegador.");
+    }),button("Exportar JSON",()=>download("Aviso_PDC",read()))]:[button("Publicar",async()=>{
       const post=read();
       if(!confirm("Publicar a versão "+post.version+" para todas as contas?"))return;
       await call({op:"publish",...post});d.close();alert("Atualização publicada.");
-    }));
+    })]));
 }
 export function controls(panel,account,call){
   panel.append(button("Histórico de atualizações",async()=>releases((await call({op:"history"})).items)));
@@ -142,4 +154,51 @@ export function controls(panel,account,call){
     }));
     d.append(body);await load();
   }));
+}
+
+import {inventory,clean} from "./local-admin.js?v=1";
+function download(name,data){
+  const link=el("a");
+  link.href=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:"application/json"}));
+  link.download=name+".json";link.click();setTimeout(()=>URL.revokeObjectURL(link.href),30000);
+}
+function bytes(n){return n<1024?n+" B":(n/1024).toLocaleString("pt-BR",{maximumFractionDigits:1})+" KB"}
+export function localPanel(uid,session,posts){
+  const d=dialog("Administração local"),tabs=el("ul"),content=el("section");
+  d.append(el("p","Somente esta conta e este navegador."),el("h3","Abas da Central"),tabs);
+  function refresh(){
+    tabs.replaceChildren(...session.list().map(t=>el("li",t.page+(t.id===session.id?" · esta aba":t.visible?" · visível":" · em segundo plano")+" · desde "+date(t.started))));
+  }
+  refresh();const timer=setInterval(refresh,3000);
+  d.addEventListener("close",()=>clearInterval(timer),{once:true});
+  d.append(el("h3","Atualizações"),button("Preparar aviso",()=>editor(null,uid)),button("Histórico",()=>releases(posts)),content);
+  function render(){
+    const rows=inventory(uid,localStorage),total=rows.reduce((n,r)=>n+r.size,0);
+    const selected=new Set(),summary=el("p"),list=el("div");
+    content.replaceChildren(el("h3","Armazenamento local · "+bytes(total)),el("p","Tamanho estimado das cópias abaixo. Limpar uma cópia não desfaz vínculos ativos nem remove dados do servidor."),list);
+    const apply=button("Limpar seleção",()=>{
+      const items=[...selected];
+      if(!confirm("Excluir definitivamente deste navegador?\n"+items.map(x=>x.name).join("\n")))return;
+      const size=clean(uid,localStorage,items);render();alert(bytes(size)+" removidos.");
+    });
+    const locked=rows.some(x=>x.type==="pending"&&x.raw!==null);
+    function preview(){
+      summary.textContent="Espaço a liberar · "+bytes([...selected].reduce((s,x)=>s+x.size,0));
+      apply.disabled=locked||!selected.size;
+    }
+    for(const item of rows){
+      const label=el("label"),box=el("input");box.type="checkbox";
+      box.disabled=locked||item.raw===null||item.type==="pending";
+      box.onchange=()=>{if(box.checked)selected.add(item);else selected.delete(item);preview()};
+      label.append(box,item.name+" · "+bytes(item.size));list.append(label);
+    }
+    if(locked)content.append(el("p","Limpeza suspensa até recuperar ou sincronizar as alterações pendentes."));
+    preview();content.append(summary,apply,button("Atualizar",render));
+    const key="controle-pdc-v1-routine-"+uid,auto=el("input"),label=el("label");
+    auto.type="checkbox";auto.checked=!!localStorage.getItem(key);
+    auto.onchange=()=>{if(auto.checked)localStorage.setItem(key,String(Date.now()));else localStorage.removeItem(key)};
+    label.append(auto,"Limpar apenas o cache do PDC no primeiro acesso após cada intervalo de 7 dias.");
+    content.append(label,button("Exportar relatório",()=>download("Relatorio_local_PDC",{data:new Date(),armazenamento:inventory(uid,localStorage).map(({name,size})=>({nome:name,bytes:size})),abas:session.list().map(t=>({pagina:t.page,inicio:date(t.started)}))})));
+  }
+  render();
 }

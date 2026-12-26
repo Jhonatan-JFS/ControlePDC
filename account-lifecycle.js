@@ -1,12 +1,15 @@
-import {updates,pending} from "./novidades.js?v=1";
+import {track} from "./local-admin.js?v=1";
+import {updates,pending} from "./novidades.js?v=2";
 import {getFirestore,doc,runTransaction} from "https://www.gstatic.com/firebasejs/13.1.0/firebase-firestore.js";
-import {controls,releases} from "./central-admin.js?v=1";
+import {controls,releases,localPanel} from "./central-admin.js?v=2";
 import {getFunctions,httpsCallable} from "https://www.gstatic.com/firebasejs/13.1.0/firebase-functions.js";
 import {onAuthStateChanged} from "https://www.gstatic.com/firebasejs/13.1.0/firebase-auth.js";
 const DAY=86400000;
 export function initAccountLifecycle(app,auth,{panelId}={}){
  const call=httpsCallable(getFunctions(app,"us-central1"),"pdcAccount");
  const panel=panelId?document.getElementById(panelId):null;
+ let session;
+ const serverEnabled=false; // Spark: sem funções administrativas implantadas
  let uid=null,account=null,simulation=true,lastTouch=0,touchBusy=false,ownerPage=null,version=0;
  const make=(tag,text)=>{const e=document.createElement(tag);if(text!==undefined)e.textContent=text;return e;};
  const button=(text,fn)=>{const b=make("button",text);b.type="button";b.className="btn btn-soft btn-small";b.addEventListener("click",fn);return b;};
@@ -17,7 +20,7 @@ export function initAccountLifecycle(app,auth,{panelId}={}){
   if(!panel)return;
   panel.replaceChildren();
   if(!uid)return;
-  panel.append(make("h3","Minha conta"));
+  panel.append(make("h3","Minha conta"),button("Administração local",()=>localPanel(uid,session,updates)));
   if(!account||!account.role)panel.append(button("Histórico de atualizações",()=>releases(updates)));
   if(!account)return;
   panel.append(make("p",account.exempt?"Conta protegida da expiração.":"Prazo de inatividade: "+account.days+" dias."),make("p","Última atividade: "+fmt(account.lastActivityMs)));
@@ -45,12 +48,15 @@ export function initAccountLifecycle(app,auth,{panelId}={}){
   }
   catch(e){if(current!==uid||v!==version)return;if(e.code==="functions/permission-denied"){await auth.signOut();return;}if(op==="status"){account=null;render();}if(e.code==="functions/failed-precondition"){notice.hidden=false;notice.textContent=e.message;}}
  }
- onAuthStateChanged(auth,user=>{document.querySelectorAll("dialog.pdc-admin").forEach(d=>d.close());version++;uid=user?.uid||null;account=null;ownerPage=null;lastTouch=0;touchBusy=false;notice.hidden=true;render();if(uid)start(uid,version);});
+ onAuthStateChanged(auth,user=>{document.querySelectorAll("dialog.pdc-admin").forEach(d=>d.close());version++;session?.stop();uid=user?.uid||null;session=uid?track(uid):null;account=null;ownerPage=null;lastTouch=0;touchBusy=false;notice.hidden=true;render();if(uid)start(uid,version);});
  async function start(id,v){
    const db=getFirestore(app);
    const ref=doc(db,"users",id,"settings","releaseReceipt");
-   const local=runTransaction(db,tx=>pending(tx,ref)).catch(()=>[]);
-   await Promise.race([getStatus("status"),new Promise(done=>setTimeout(done,3500))]);
+   const local=runTransaction(db,tx=>pending(tx,ref)).catch(()=>{
+     if(version===v){notice.hidden=false;notice.textContent="Não foi possível consultar as novidades. Veja o histórico nas configurações."}
+     return [];
+   });
+   if(serverEnabled)await Promise.race([getStatus("status"),new Promise(done=>setTimeout(done,3500))]);
    const posts=await local;
    if(v!==version||auth.currentUser?.uid!==id)return;
    if(account?.role){
