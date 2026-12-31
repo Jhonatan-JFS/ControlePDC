@@ -632,6 +632,49 @@ function graphics(){
  }
  stack.insertAdjacentHTML('beforeend','<p>Fundo e detalhes fixos do molde</p>')
  }
+ const holeBox=$('holeBox')||document.createElement('section')
+ holeBox.id='holeBox';bar.after(holeBox);bind(4,holeBox)
+ function holePanel(){
+ const m=models[cur],G=group>=6?geo(m):null,holes=G?G.drills:meta(m,true).holes
+ holeBox.replaceChildren()
+ if(!holes.length)return
+ const headline=document.createElement('b')
+ headline.textContent='Diâmetro do furo · mm'
+ holeBox.append(headline)
+ const controls=[]
+ for(const diameter of new Set(holes.map(h=>h[2]))){
+ const family=holes.filter(h=>h[2]===diameter)
+ let limit=Math.min(...family.map(([x,y])=>2*Math.min(x,y,m.w-x,m.h-y)-1))
+ if(['wheel','perpetual'].includes(m.s))limit=Math.min(limit,10)
+ limit=Math.max(diameter,Math.floor(limit*10)/10)
+ const label=document.createElement('label')
+ label.textContent=(family.length>1?family.length+' furos · ':'')+'Original Ø '+String(diameter).replace('.',',')+' mm'
+ const input=document.createElement('input')
+ input.type='number';input.step='0.1';input.min='0.1';input.max=limit;input.inputMode='decimal'
+ input.value=m.diameters?.[diameter]??diameter
+ const note=document.createElement('p')
+ note.textContent='De 0,1 a '+String(limit).replace('.',',')+' mm'
+ input.oninput=()=>{
+ const valid=input.value!==''&&input.validity.valid
+ note.textContent=(valid?'':'Valor não aplicado. ')+'Use de 0,1 a '+String(limit).replace('.',',')+' mm, em passos de 0,1 mm.'
+ note.style.color=valid?'':'#b32846'
+ if(!valid)return
+ ;(m.diameters??={})[diameter]=+input.value
+ updateHole()
+ }
+ input.onchange=()=>{if(!input.value||!input.validity.valid){input.value=m.diameters?.[diameter]??diameter;input.oninput()}}
+ label.append(input);holeBox.append(label,note)
+ controls.push(input)
+ }
+ const reset=document.createElement('button')
+ reset.textContent='Restaurar diâmetros'
+ reset.onclick=()=>{delete m.diameters;holePanel();updateHole()}
+ holeBox.append(reset)
+ function updateHole(){
+ $('info').innerHTML='<b>'+m.name+'</b><p>'+desc(m)+'</p>'+tip(m)
+ draw()
+ }
+ }
  const nav=[...bar.children]
  let section=0
  function sync(){
@@ -654,7 +697,7 @@ function graphics(){
  nav.forEach((b,i)=>b.onclick=()=>choose(i))
  for(const b of $('modes').children)b.addEventListener('click',()=>{sync();startControls()})
  const menuEdit=edit,menuSide=side,menuDraw=draw
- edit=function(i){menuEdit(i);choose(0)}
+ edit=function(i){menuEdit(i);holePanel();choose(0)}
  side=function(v){menuSide(v);sync()}
  draw=function(){menuDraw();sync()}
  preview.addEventListener('pointerdown',e=>{
@@ -886,6 +929,11 @@ async function launch(){
  .replace('rect(0,120,180,60)','rect(0,120,W,60)').replace('rect(38,25,104,60)','rect(x-52,25,104,60)')
  .replace('let copy=document.documentElement.cloneNode(true);',"let copy=document.documentElement.cloneNode(true);copy.querySelector('#manualSheet')?.remove();copy.querySelector('#palette')?.remove();copy.querySelector('#transformUI')?.remove();copy.querySelector('#graphics')?.remove();copy.querySelector('#production')?.remove();copy.querySelector('#pack')?.remove();copy.querySelector('#state').dataset.active=cur;")
  .replace('Reduza a sangria ou a escala para caber em A4.','Reduza a sangria ou permita girar a folha. A escala permanece em 100%.')
+ html=html.replace('function meta(m){','function meta(m,original=false){')
+ .replace('return {holes,v,b,fold,cols,rows,cap:', 'if(!original)for(const hole of holes)hole[2]=m.diameters?.[hole[2]]??hole[2];return {holes,v,b,fold,cols,rows,cap:')
+ .replace('{v,holes,b,fold}=meta(m),id=', '{v,holes,b,fold}=meta(m,true),id=')
+ .replace('function cir(u,v,r){', 'const drills=[];function cir(u,v,r){if([.8,1.6,2].includes(r)&&!["ring","window","mandala","spiral"].includes(s)){drills.push([u,v,2*r]);r=(m.diameters?.[2*r]??2*r)/2}')
+ .replace('return {C,V,P,D,U,O}', 'return {C,V,P,D,U,O,drills}')
  const pos=html.lastIndexOf('back()')
  if(pos<0)throw Error()
  html=html.slice(0,pos)+';'+decorate.toString()+';('+installProduction.toString()+')();('+studioUI.toString()+')();('+graphics.toString()+')();('+setupDuplex.toString()+')();\nback();\n'+"if($('state').dataset.active)edit(+$('state').dataset.active);else "+(sizes[i][j]?'edit('+j+');':params.has('vetores')?'back();':'edit(0);')+(params.has('vetores')?"document.getElementById('pack').focus();":'')+html.slice(pos+6)
