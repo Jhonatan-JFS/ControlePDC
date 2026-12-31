@@ -1,10 +1,65 @@
 <!doctype html><html lang=pt-BR><meta name="robots" content="noindex,nofollow,noarchive"><meta name="referrer" content="no-referrer"><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>Papelaria • JS Creative Studio</title>
-<style>body{margin:0;background:#f6f5f9;color:#231f39;font:15px/1.55 Arial}header{padding:34px 5%;background:linear-gradient(120deg,#0a1127,#30236c);color:white}h1{font: bold clamp(32px,5vw,68px) Georgia;margin:15px 0}h2,h3{font-family:Georgia;margin:8px 0}small{color:#e1ac6c;font-weight:bold;letter-spacing:2px}main{margin:20px 5%}nav,.row{display:flex;flex-wrap:wrap;gap:8px;margin:16px 0}input,button,a,select{display:inline-block;padding:10px;border:1px solid #e3def0;font:inherit;background:white;text-decoration:none;border-radius:7px;color:#403284;max-width:100%;box-sizing:border-box}button,a{cursor:pointer;font-weight:bold;font-size:14px}button:hover,a:hover,.on{background:#5d41bc;color:white}article,aside{padding:18px;background:white;border-radius:12px;border:1px solid #e3def0}#grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:14px}article img{width:100%;height:144px;object-fit:contain;background:#f5f3f8;border-radius:8px}article span{color:#6044af;font-weight:bold}label{display:grid;gap:3px;font-size:13px}table{width:100%;text-align:left;border-collapse:collapse}td,th{padding:9px;border-bottom:1px solid #ebe8f8}#list{overflow:auto}summary{cursor:pointer}p{max-width:850px}footer{padding:16px 5%;font-size:13px;color:#554c67}@media print{header,nav,footer,aside,.row,button,article a,#help{display:none}article{break-inside:avoid}#grid{grid-template-columns:repeat(2,1fr)}}@media(max-width:580px){nav{display:flex;flex-wrap:nowrap;overflow:auto}nav button{flex-shrink:0}article{padding:12px}label{width:100%;min-width:0}} </style>
-<header><small>JS　 /　 PAPELARIA CRIATIVA　 •　 02</small><h1>Creative Studio</h1>30 coleções　 •　 318 modelos　 •　 Papelaria</header>
-<main><nav id=nav></nav><div id=app></div>
-<aside id=help><b>Meus dados</b><p id=msg>O histórico fica neste navegador. Faça backup antes de mover a pasta ou limpar os dados.</p>
-<button onclick="backup()">Exportar backup JSON</button> <input type=file accept=.json onchange="restore(this)"> <a href="Guia_JS.pdf">Guia de produção</a> <a href="JS_Catalogo_Integral.pdf">Catálogo completo</a></aside></main>
-<footer>Os dados de clientes e pedidos ficam separados dos modelos. Guarde os backups em local privado. Use os arquivos HTML salvos pelo editor para reabrir artes personalizadas.</footer>
+<style>
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:#f6f6fb;color:#21203e;font:15px/1.5 system-ui,sans-serif;--violet:#5943ce;--line:#e4e3ef}
+button,a,input,select{font:inherit;color:inherit;border:1px solid var(--line);border-radius:11px;background:white;padding:10px 14px;max-width:100%}
+button,a,summary{cursor:pointer;font-weight:600;text-decoration:none;font-size:14px}
+button:hover,a:hover{border-color:#917bf9;color:#533dc5;background:#f1efff}
+.on,.on:hover{background:var(--violet);color:white;border-color:transparent}
+aside{position:fixed;inset:0 auto 0 0;width:235px;background:linear-gradient(165deg,#191837,#29205b);color:white;padding:24px 15px;overflow:auto;z-index:3}
+.brand,.row,.bar,header{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.brand{font:bold 19px Georgia;margin:0 5px 32px}
+.brand b{background:#f7d79f;color:#292052;padding:10px;border-radius:13px;font:italic bold 20px Georgia}
+nav button{display:flex;align-items:center;gap:13px;width:100%;background:none;color:#d2cfea;border:0;margin:4px 0;min-height:46px}
+nav small{display:block;margin:24px 14px 9px;color:#afa9d1}
+svg{width:21px;height:21px;flex:none}
+main{margin-left:235px;padding:0 4% 60px}
+header,.bar{justify-content:space-between}
+header{padding:22px 0;color:#63617c;font-size:14px}
+header button{display:flex;align-items:center;gap:9px}
+.fold main{margin:0}.fold aside,#shade{display:none}
+h1,h2,h3,p{margin:0}h1{font: bold clamp(30px,4vw,46px) Georgia;letter-spacing:-1px}
+h2{font-size:21px}h3{font-size:18px}
+small,span{color:#6757b1;font-weight:700}
+small{font-size:11px;letter-spacing:1.6px;text-transform:uppercase}
+p{color:#65657f;margin:8px 0 16px}
+#app{max-width:1450px;margin:auto;display:grid;gap:20px}
+article,section,dialog{background:white;border:1px solid var(--line);border-radius:19px;padding:20px;box-shadow:0 4px 16px #23205b05;overflow-wrap:anywhere}
+.hero{background:radial-gradient(ellipse at 95% 100%,#8650ec,transparent 60%),linear-gradient(120deg,#181741,#4536a4);position:relative;overflow:hidden;color:white;padding:32px;border:0}
+.hero small{color:#ffda9c}.hero h1{margin:8px 0}.hero p{color:#e1defc}
+.hero button{background:#f9d9a3;color:#282146;border:0}
+.hero .art{position:absolute;right:4%;top:5%;height:90%;width:30%;pointer-events:none}
+#grid,.stats,.pair,.form{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(min(265px,100%),1fr))}
+.stats{grid-template-columns:repeat(4,1fr)}
+.stats button{text-align:left;padding:18px;border-radius:17px;color:#65617e}
+.stats strong{display:block;color:#262448;font-size:26px;margin:7px 0}
+.stats svg{display:block;margin-bottom:10px;color:#6853e0}
+.stats button:nth-child(2) svg{color:#138675}.stats button:nth-child(3) svg{color:#bd6817}
+.entry{width:100%;text-align:left;margin-top:10px;display:flex;align-items:center;justify-content:space-between;gap:8px;overflow-wrap:anywhere}
+.entry span{font-size:12px;background:#f1eeff;padding:5px 9px;border-radius:8px}
+#grid article{display:flex;flex-direction:column;gap:9px}
+#grid img{width:100%;height:180px;object-fit:contain;background:#f5f4fa;border-radius:12px}
+#grid p{margin:0 0 auto}
+.row input{flex:1 1 200px}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{text-align:left;padding:12px 6px;border-bottom:1px solid var(--line)}
+th{color:#706e88;font-size:12px}td button{padding:6px;margin:2px}
+dialog{width:560px;color:inherit;padding:25px}
+dialog::backdrop{background:#13103688;backdrop-filter:blur(4px)}
+.form{grid-template-columns:1fr 1fr;margin:20px 0}
+label{font-size:14px;font-weight:600}label input,label select{width:100%;margin-top:5px;font-size:16px;font-weight:400}
+.wide{grid-column:1/-1}
+#msg:empty{display:none}
+@media(max-width:1100px){.stats{grid-template-columns:1fr 1fr}
+table,tbody,tr,td{display:block}tr:first-child{display:none}td{display:grid;grid-template-columns:38% 1fr;gap:8px}td:before{content:attr(data-label);color:#706e88}tr{margin-bottom:16px;border-bottom:2px solid var(--line)}}
+@media(max-width:900px){aside{display:none}main{margin:0}.open aside,.open #shade{display:block}#shade{position:fixed;inset:0;background:#14123288;z-index:2}}
+@media(max-width:600px){header{padding:14px 0}.hero{padding:22px 16px}.hero .art{height:40%;right:0;width:24%}.hero h1{font-size:26px}.hero p{font-size:14px}.stats,.form,#app{gap:12px}.stats button,article,section,dialog{padding:14px}.form{grid-template-columns:1fr}.row input{flex-basis:100%}h1{font-size:27px}button,a{padding:11px;font-size:13px}.pair{grid-template-columns:1fr}}
+@media print{aside,header,button,.row,summary,#msg,td:last-child,th:last-child{display:none!important}main{margin:0;padding:0}article,tr{break-inside:avoid}table{display:table}tbody{display:table-row-group}tr,tr:first-child{display:table-row}td{display:table-cell}td:before{display:none}}
+</style>
+<div id=shade onclick="toggleMenu()"></div>
+<aside><div class=brand><b>JS</b> Creative Studio</div><nav id=nav></nav></aside>
+<main><header><button onclick="toggleMenu()" aria-controls=nav>☰　Menu</button><strong>JS　/　Papelaria criativa</strong></header><div id=msg role=status></div><div id=app></div></main>
+<dialog id=modal></dialog>
 <script>
 const books=[["01_Tags", "Tags", 24, ["Roupa clássica", "Presente redondo", "Lembrancinha quadrada", "Preço compacto", "Kraft chanfrada", "Marca estreita", "Joias em arco", "Casamento oval", "Aniversário floral", "Mimo em coração", "Sacola horizontal", "Mala com ilhós", "Mochila escolar", "Natal ondulada", "Doces circular", "Gargalo de garrafa", "Bandeirola", "Selo octogonal", "Mini etiqueta de biju", "Porta de hotel", "Livro com franja", "Florista losango", "Lacre sem furo", "Acessório cápsula"]], ["02_Cartoes", "Cartões", 12, ["Visita profissional", "Fidelidade", "Agradecimento", "Visita vertical", "Agendamento", "Vale-presente", "Cliente de bolso", "Recado para flores", "Photocard", "Postal", "Convite social", "Contato de emergência"]], ["03_Crachas", "Crachás", 12, ["Funcional vertical", "Funcional horizontal", "Visitante", "Credencial de evento", "Equipe de produção", "Imprensa", "Identificação escolar", "Prestador de serviço", "Palestrante", "Expositor", "Líder de equipe", "Crachá de mesa dobrável"]], ["04_Ingressos", "Ingressos", 12, ["Show com canhoto", "Festa de aniversário", "Evento esportivo", "Jantar beneficente", "Teatro numerado", "Cinema retrô", "Passe VIP", "Entrada simples", "Parque infantil", "Congresso", "Festival com consumo", "Baile de formatura"]], ["05_Canhotos_destacaveis", "Canhotos destacáveis", 12, ["Retirada de pedido", "Guarda-volumes", "Estacionamento", "Recibo simples", "Encomenda de bolo", "Assistência técnica", "Lavanderia", "Reserva de mesa", "Protocolo de entrega", "Senha dupla", "Cupom de participação", "Vale-serviço"]], ["06_Itens_destacaveis", "Itens destacáveis", 12, ["Ficha de consumo", "Vale-refeição", "Cupom de desconto", "Talão de bebidas", "Cartela de brindes", "Vale-presente duplo", "Parcelas de controle", "Passe de atividades", "Vales românticos", "Confirmação de convite", "Feira de sabores", "Clube de leitura"]], ["07_Marcadores_de_pagina", "Marcadores de página", 9, ["Com tassel", "Clássico", "Magnético", "De canto", "Vazado", "Bandeirola", "Fotográfico", "Régua", "Com dedicatória"]], ["08_Chaveiros", "Chaveiros", 9, ["Retrato", "Nome redondo", "Casal", "Chave de quarto", "Link de contato", "Mascote ilustrado", "Floral", "Frase de bolso", "Equipe"]], ["09_Identificadores_de_bagagem", "Identificadores de bagagem", 9, ["Mala de viagem", "Mochila", "Alça lateral", "Estojo", "Bolsa esportiva", "Instrumento", "Achados e perdidos", "Contato protegido", "Kit de viagem"]], ["10_Cartelas_de_acessorios", "Cartelas de acessórios", 9, ["Brincos", "Colar", "Pulseira", "Laço", "Dois pares", "Duas presilhas", "Anel", "Cordão longo", "Argolas"]], ["11_Embalagens", "Embalagens", 9, ["Caixa milk", "Pirâmide", "Almofada", "Gaveta com cinta", "Maleta com alças", "Bandeja aberta", "Caixa retangular", "Cinta para sabonete", "Pirâmide de casamento"]], ["12_Envelopes", "Envelopes", 9, ["Cartão de visita", "Convite social", "Dinheiro", "Vale-presente", "Mensagem", "Documentos pequenos", "Orçamento", "Fotos quadradas", "Sementes"]], ["13_Adesivos_e_lacres", "Adesivos e lacres", 9, ["Selo redondo", "Pote", "Lacre vertical", "Transparente oval", "Oferta", "Link de catálogo", "Material escolar", "Fecho de delivery", "Recorte floral"]], ["14_Fotografias_e_photocards", "Fotografias e photocards", 9, ["Photocard", "Foto instantânea", "Cabine tripla", "Quadrada", "Miniálbum", "Foto 10 × 15", "Lembrança", "Tira de viagem", "Álbum de bolso"]], ["15_Convites", "Convites", 9, ["Casamento", "Aniversário", "Formatura", "Passagem aérea", "Passaporte", "Confirmação digital", "Sanfona", "Janela", "Chá de bebê"]], ["16_Papelaria_escolar", "Papelaria escolar", 9, ["Nome de caderno", "Lápis", "Divisória", "Horário semanal", "Carteirinha", "Ficha de leitura", "Controle de empréstimo", "Materiais", "Régua escolar"]], ["17_Educacao_e_rotina", "Educação e rotina", 9, ["Flashcard", "Alfabeto móvel", "Memória", "Rotina visual", "Tabuada de bolso", "Emoções", "Comunicação", "Caligrafia apagável", "Relógio"]], ["18_Cardapios", "Cardápios", 9, ["Mesa A5", "Bebidas", "Dobrável", "Argolado", "Digital", "Sobremesas", "Cavalete", "Serviços", "Degustação"]], ["19_Displays_de_mesa", "Displays de mesa", 9, ["PIX com QR", "Preço", "Redes sociais", "Reserva", "Lugar marcado", "Promoção", "Número", "Avaliação", "Informativo"]], ["20_Organizacao_financeira", "Organização financeira", 9, ["Envelope mensal", "Controle de caixa", "Desafio de economia", "Contas a pagar", "Objetivo financeiro", "Separador de fichário", "Despesas variáveis", "Balanço", "Compras"]], ["21_Placas_e_sinalizacao", "Placas e sinalização", 9, ["Aberto e fechado", "Manutenção", "Setores", "Informação", "Porta", "Decorativa", "Promoção", "Horário comercial", "Orientação"]], ["22_Agendas_e_planners", "Agendas e planners", 9, ["Agenda diária", "Semanal", "Calendário mensal", "Estudos", "Hábitos", "Lista de compras", "Refeições", "Metas", "Viagem"]], ["23_Topos_de_bolo", "Topos de bolo", 9, ["Oval clássico", "Redondo", "Em camadas", "Estrela", "Floral", "Vazado", "Relevo 3D", "Mini topper", "Retrato"]], ["24_Flores_e_decoracao", "Flores e decoração", 9, ["Flor em camadas", "Folha vincada", "Borboleta", "Mandala vazada", "Rosa espiral", "Flor plana", "Moldura", "Roseta", "Guirlanda"]], ["25_Jogos_e_colecoes", "Jogos e coleções", 9, ["Baralho autoral", "Personagem RPG", "Ficha RPG", "Tabuleiro", "Bingo", "Terreno", "Dado", "Dominó", "Ficha de pontos"]], ["26_Taloes_e_blocos", "Talões e blocos", 9, ["Pedido", "Orçamento", "Recibo", "Comanda", "Controle interno", "Ordem de serviço", "Senha", "Encomendas", "Reposição"]], ["27_Papelaria_interativa", "Papelaria interativa", 12, ["Deslizante", "Mensagem escondida", "Pop-up", "Roleta de decisões", "Calendário giratório", "Janela de revelação", "Bilhete de embarque", "Passaporte de festa", "Sanfona de fotos", "Puxe e revele", "Quebra-cabeça", "Raspadinha"]], ["28_Argolas_e_reutilizaveis", "Argolas e reutilizáveis", 15, ["Versículos", "Leque motivacional", "Mostruário de cor", "Materiais", "Guia operacional", "Receitas", "Cartões de estudo", "Plantas", "Leque de cerimônia", "Controle de estoque", "Controle de validade", "Escala de equipe", "Limpeza", "Tarefas de casa", "Checklist de viagem"]], ["29_JS_Business", "JS Business", 15, ["Identificação", "Gôndola", "Sinalizador", "Equipamento", "Patrimônio", "Cabo de rede", "Atalhos", "Guia de sistema", "Chaves", "Manutenção", "Garantia", "Cautela", "PIX de balcão", "Catálogo de vendas", "Setor de estoque"]], ["30_Acabamentos_premium", "Acabamentos premium", 12, ["Preto e ouro", "Convite prata", "Marcador metalizado", "Crachá executivo", "Certificado com selo", "Caixa com janela", "Monograma", "Quadro em relevo", "Porta-cartões", "Convite com encaixe", "Selo em relevo", "Renda metalizada"]]],$=x=>document.getElementById(x),tabs=['Biblioteca','Clientes','Pedidos','Estoque','Produção','Impressão e corte','Portfólio'],fields=[[],['Cliente','Contato','Observações'],['Cliente','Modelo','Quantidade','Valor total R$','Entrega','Etapa','Observações'],['Material','Unidade','Quantidade','Mínimo','Custo unitário R$']],esc=x=>String(x??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;'),key='jscreative2.papelaria'
 let db=[[],[],[],[]],tab=0,idx=-1
@@ -12,17 +67,66 @@ try{db=JSON.parse(localStorage.getItem(key))||db}catch{}
 function save(){try{localStorage.setItem(key,JSON.stringify(db));$('msg').textContent='Histórico salvo neste navegador. Exporte uma cópia de segurança.'}catch{$('msg').textContent='O navegador bloqueou o armazenamento. Exporte o backup antes de fechar.'}}
 function gallery(q=''){let matches=books.filter(([s,t,n,items])=>(t+' '+items.join(' ')+' '+s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').includes(q.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'')))
 $('grid').innerHTML=matches.map(([s,t,n,items])=>'<article><img alt="" loading=lazy src="Capas/'+s+'.jpg"><span>'+s.slice(0,2)+'　/　'+n+' modelos</span><h3>'+t+'</h3><p>'+items.slice(0,3).join(' · ')+'</p><div class=row>'+(tab==6?'':'<a class=on href="HTML/'+s+'.html" target=_blank rel=noopener>Abrir editor</a>')+'<a href="PDF/'+s+'.pdf" target=_blank rel=noopener>Catálogo</a><a href="Provas/'+s+'.pdf" target=_blank rel=noopener>Provas A4</a><a href="Vetores/'+s+'.zip" download>SVG ↓</a></div><details><summary>Lista de modelos</summary>'+items.join('<br>')+'</details></article>').join('')||'Nenhum resultado.'}
-function show(k,e=-1){tab=k;idx=e;$('nav').innerHTML=tabs.map((t,j)=>'<button class="'+(k==j?'on':'')+'" onclick="show('+j+')">'+t+'</button>').join('');let app=$('app');app.innerHTML='<h2>'+tabs[k]+'</h2>'
+tabs.push('Visão geral','Configurações')
+const paths=[
+'M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z',
+'M16 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0M4 21a8 7 0 0 1 16 0',
+'M5 4h14v17H5z M9 2v4h6V2z M9 11h6 M9 15h4',
+'M2 7l10-5 10 5v10l-10 5-10-5z M2 7l10 5 10-5 M12 12v10 M7 5l10 5',
+'M4 20V9 M12 20V3 M20 20V13',
+'M6 8V3h12v5 M6 17H2V8h20v9h-4 M6 14h12v7H6z',
+'M3 4h18v16H3z M3 17l6-7 5 6 3-4 4 5',
+'M3 10l9-8 9 8v11h-6v-8H9v8H3z',
+'M3 7h5m4 0h9M3 17h10m4 0h4M8 5h4v4H8zM13 15h4v4h-4z']
+const icon=i=>'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="'+paths[i]+'"/></svg>'
+const money=v=>Number(v||0).toLocaleString('pt-BR',{style:'currency',currency:'BRL'})
+const date=v=>v.split('-').reverse().join('/')
+function toggleMenu(){document.body.classList.toggle(matchMedia('(max-width:900px)').matches?'open':'fold')}
+document.onkeydown=e=>{if(e.key==='Escape')document.body.classList.remove('open')}
+function entry(r){return '<button class=entry onclick="edit(2,'+db[2].indexOf(r)+')"><div>'+esc(r[0])+'<br>'+esc(r[1])+' × '+esc(r[2])+'</div><span>'+esc(date(r[4])||r[5])+'</span></button>'}
+function home(){
+const pending=db[2].filter(r=>r[5]!='Entregue'),low=db[3].filter(r=>+r[2]<=+r[3])
+const due=pending.filter(r=>r[4]).sort((a,b)=>a[4].localeCompare(b[4]))
+$('app').innerHTML=`<section class=hero><small>JS · Creative Studio</small><h1>Visão geral</h1><p>30 coleções · 318 modelos</p><button onclick="edit(2)">＋ Novo pedido</button>
+<svg class=art viewBox="0 0 210 170" aria-hidden="true"><g transform="rotate(20 115 85)"><rect x="78" y="20" width="98" height="138" rx="9" fill="#f3c48c"/><path d="M90 140l74-105M92 110l50-78" stroke="#fff1d5" stroke-width="3"/></g><g transform="rotate(-14 90 85)"><rect x="36" y="14" width="102" height="138" rx="8" fill="#fff7e9"/><rect x="43" y="21" width="88" height="124" rx="6" stroke="#c29555" fill="none"/><circle cx="87" cy="36" r="5" fill="#6042be"/><text x="87" y="99" text-anchor="middle" font-family="Georgia" font-size="50" font-style="italic" fill="#302460">JS</text><path d="M65 117h44m-34 7h24" stroke="#c29555" stroke-width="2"/></g></svg></section>
+<div class=stats>${[[2,pending.length,'Em aberto'],[4,pending.filter(r=>r[5]=='Pronto').length,'Prontos'],[3,low.length,'Para repor'],[1,db[1].length,'Clientes']].map(([i,n,t])=>'<button onclick="show('+i+')">'+icon(i)+'<strong>'+n+'</strong>'+t+'</button>').join('')}</div>
+<div class=pair><article><div class=bar><h3>Próximas entregas</h3><button onclick="show(2)">Pedidos →</button></div>${due.slice(0,5).map(entry).join('')||'<p>Nenhum pedido com entrega agendada.</p>'}</article>
+<article><div class=bar><h3>Reposição</h3><button onclick="show(3)">Estoque →</button></div>${low.slice(0,5).map(r=>'<button class=entry onclick="edit(3,'+db[3].indexOf(r)+')">'+esc(r[0])+'<span>'+esc(r[2]+' '+r[1])+'</span></button>').join('')||'<p>Nenhum material no nível mínimo.</p>'}</article></div>
+<div class=bar><h2>Coleções</h2><button onclick="show(0)">Ver todas →</button></div><div id=grid>${[0,10,14].map(i=>'<article><img alt="" src="Capas/'+books[i][0]+'.jpg"><h3>'+books[i][1]+'</h3><a class=on target=_blank rel=noopener href="HTML/'+books[i][0]+'.html">Abrir editor ↗</a></article>').join('')}</div>`
+}
+
+const titles=['','cliente','pedido','material']
+function show(k){
+tab=k;document.body.classList.remove('open');window.scrollTo(0,0)
+$('nav').innerHTML=[7,0,6,2,4,5,1,3,8].map(i=>({0:'<small>Criação</small>',2:'<small>Gestão</small>',8:'<small>Sistema</small>'}[i]||'')+'<button class="'+(i===k?'on':'')+'" onclick="show('+i+')">'+icon(i)+tabs[i]+'</button>').join('')
+let app=$('app')
+if(k===7)return home()
+app.innerHTML='<div class=bar><h1>'+tabs[k]+'</h1>'+(titles[k]?'<button class=on onclick="edit('+k+')">＋ Novo '+titles[k]+'</button>':'')+'</div>'
+if(k===8){app.innerHTML+='<article><h2>Meus dados</h2><p>O histórico fica neste navegador. Exporte uma cópia antes de trocar de dispositivo ou limpar os dados.</p><div class=row><button class=on onclick="backup()">Exportar backup JSON</button><button onclick="document.getElementById(&quot;file&quot;).click()">Importar backup</button><input hidden id=file type=file accept=".json" onchange="restore(this)"></div></article><article><h2>Documentação</h2><p>Consulte as orientações de acabamento e os modelos disponíveis.</p><div class=row><a href="Guia_JS.pdf">Guia de produção</a><a href="JS_Catalogo_Integral.pdf">Catálogo completo</a></div></article>';return}
 if(k==0||k==6){app.innerHTML+='<div class=row><input style="width:min(500px,100%)" placeholder="Buscar coleção ou produto" oninput="gallery(value)"><button onclick="window.print()">Imprimir seleção</button></div><div id=grid></div>';gallery();return}
 if(k==5){app.innerHTML+='<article><h2>Fila de acabamento</h2><p>Selecione o editor do pedido, defina a quantidade e use Imprimir lote. Para a máquina de corte, exporte cada camada disponível no mesmo tamanho. Faça registro e alinhamento no software da máquina.</p><button onclick="show(0)">Escolher editor</button></article>';table(2,db[2].filter(r=>[2,3].includes(steps.indexOf(r[5]))));return}
-if(k==4){app.innerHTML+='<div id=grid>'+steps.map(s=>'<article><span>'+s+'</span><h2>'+db[2].filter(r=>r[5]==s).length+'</h2>'+db[2].map((r,i)=>r[5]==s?'<button onclick="show(2,'+i+')">'+esc(r[0])+' • '+esc(r[1])+' × '+esc(r[2])+'</button>':'').join('')+'</article>').join('')+'</div><p>Total de pedidos registrados • '+db[2].reduce((s,r)=>s+(+r[3]||0),0).toLocaleString('pt-BR',{style:'currency',currency:'BRL'})+'</p>';return}
-app.innerHTML+='<form class=row onsubmit="writeRow();return false">'+fields[k].map((t,i)=>'<label>'+t+(k==2&&i==5?'<select id=f5>'+steps.map(x=>'<option>'+x+'</option>').join('')+'</select>':'<input id=f'+i+' '+(i==0?'required ':'')+(k==2&&i==0?'list=customers ':k==2&&i==1?'list=items ':k==2&&i==4?'type=date ':i>=2&&(k==3||k==2&&i<4)?'type=number step=0.01 min=0 ':'')+'>')+'</label>').join('')+'<button class=on>'+(e<0?'Adicionar':'Salvar')+'</button></form><datalist id=customers>'+db[1].map(r=>'<option>'+esc(r[0])+'</option>').join('')+'</datalist><datalist id=items>'+books.flatMap(r=>r[3]).map(x=>'<option>'+x+'</option>').join('')+'</datalist><div class=row><input placeholder="Pesquisar histórico" oninput="table(tab,db[tab].filter(r=>r.join(\' \').toLowerCase().includes(this.value.toLowerCase())))"><button onclick="show(tab)">Limpar</button><button onclick="window.print()">Imprimir</button></div>'
-if(e>=0)db[k][e].forEach((v,i)=>$('f'+i).value=v);table(k,db[k])}
+
+if(k==4){app.innerHTML+='<strong>Total dos pedidos · '+money(db[2].reduce((n,r)=>n+Number(r[3]||0),0))+'</strong><div id=grid>'+steps.map(s=>{let rows=db[2].filter(r=>r[5]===s);return '<article><div class=bar><h3>'+s+'</h3><span>'+rows.length+'</span></div>'+rows.map(entry).join('')+'</article>'}).join('')+'</div>';return}
+app.innerHTML+='<div class=row><input id=query type=search placeholder="Pesquisar histórico" oninput="filterRows()"><button onclick="show(tab)">Limpar</button><button onclick="window.print()">Imprimir</button></div>'
+filterRows()}
+function filterRows(){table(tab,db[tab].filter(r=>r.join(' ').toLowerCase().includes($('query').value.toLowerCase())))}
+let editing
+function edit(k,e=-1){
+editing=k;idx=e
+$('modal').innerHTML='<div class=bar><h2>'+(e<0?'Novo ':'Editar ')+titles[k]+'</h2><button aria-label="Fechar" onclick="this.closest(&quot;dialog&quot;).close()">✕</button></div><form onsubmit="writeRow();return false"><div class=form>'+fields[k].map((t,i)=>'<label class="'+(i==0||t=='Observações'?'wide':'')+'">'+t+(k==2&&i==5?'<select id=f5>'+steps.map(x=>'<option>'+x+'</option>').join('')+'</select>':'<input id=f'+i+' '+(i==0?'required ':'')+(k==2&&i==0?'list=customers ':k==2&&i==1?'list=items ':k==2&&i==4?'type=date ':i>=2&&(k==3||k==2&&i<4)?'type=number step=0.01 min=0 ':'')+'>')+'</label>').join('')+'</div><button class=on>'+(e<0?'Adicionar':'Salvar')+'</button></form><datalist id=customers>'+db[1].map(r=>'<option>'+esc(r[0])+'</option>').join('')+'</datalist><datalist id=items>'+books.flatMap(r=>r[3]).map(x=>'<option>'+x+'</option>').join('')+'</datalist>';
+$('modal').showModal()
+if(e>=0)db[k][e].forEach((v,i)=>$('f'+i).value=v)}
 const steps=['Orçamento','Aprovado','Impressão','Corte','Montagem','Pronto','Entregue']
-function table(k,rows){$('list')?.remove();$('app').insertAdjacentHTML('beforeend','<article id=list><table><tr>'+fields[k].map(t=>'<th>'+t+'</th>').join('')+'<th>Ações</th></tr>'+rows.map(r=>'<tr '+(k==3&&+r[2]<=+r[3]?'style="background:#ffebcf"':'')+'>'+r.map(t=>'<td>'+esc(t)+'</td>').join('')+'<td><button onclick="show('+k+','+db[k].indexOf(r)+')">Editar</button><button onclick="del('+k+','+db[k].indexOf(r)+')">Excluir</button></td></tr>').join('')+'</table>'+rows.length+' registro(s)</article>')}
-function writeRow(){let r=fields[tab].map((_,i)=>$('f'+i).value);if(idx<0)db[tab].push(r);else db[tab][idx]=r;save();show(tab)}
-function del(k,i){if(confirm('Excluir este registro?')){db[k].splice(i,1);save();show(tab)}}
+function table(k,rows){$('list')?.remove();$('app').insertAdjacentHTML('beforeend','<article id=list><table><tr>'+fields[k].map(t=>'<th>'+t+'</th>').join('')+'<th>Ações</th></tr>'+rows.map(r=>'<tr '+(k==3&&+r[2]<=+r[3]?'style="background:#ffebcf"':'')+'>'+r.map((t,j)=>'<td data-label="'+fields[k][j]+'">'+esc(t&&fields[k][j].includes('R$')?money(t):k==2&&j==4?date(t):t||'—')+'</td>').join('')+'<td data-label="Ações"><div><button onclick="edit('+k+','+db[k].indexOf(r)+')">Editar</button><button onclick="del('+k+','+db[k].indexOf(r)+')">Excluir</button></div></td></tr>').join('')+'</table>'+rows.length+' registro(s)</article>')}
+
+function writeRow(){
+let r=fields[editing].map((_,i)=>$('f'+i).value.trim())
+if(!r[0])return $('f0').focus()
+if(idx<0)db[editing].push(r);else db[editing][idx]=r
+save();$('modal').close();refresh()}
+function refresh(){if($('query'))filterRows();else show(tab)}
+function del(k,i){if(confirm('Excluir este registro?')){db[k].splice(i,1);save();refresh()}}
 function backup(){let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(db)],{type:'application/json'}));a.download='Backup_JS.json';a.click()}
-async function restore(e){try{let d=JSON.parse(await e.files[0].text());if(!Array.isArray(d)||d.length!=4||!d.every((a,k)=>Array.isArray(a)&&a.every(r=>Array.isArray(r)&&r.length==fields[k].length&&r.every(x=>typeof x=='string'))))throw 0;if(confirm('Substituir o histórico deste navegador pelo backup?')){db=d;save();show(0)}}catch{alert('Arquivo inválido.')}}
-show(0)
+async function restore(e){try{let d=JSON.parse(await e.files[0].text());if(!Array.isArray(d)||d.length!=4||!d.every((a,k)=>Array.isArray(a)&&a.every(r=>Array.isArray(r)&&r.length==fields[k].length&&r.every(x=>typeof x=='string'))))throw 0;if(confirm('Substituir o histórico deste navegador pelo backup?')){db=d;save();show(7)}}catch{alert('Arquivo inválido.')}}
+show(7)
 </script></html>
