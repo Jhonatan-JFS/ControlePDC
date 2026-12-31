@@ -309,9 +309,24 @@ function decorate(m,reverse,body,key,C){
  }
  return `<g data-i="${o.id}" transform="translate(${x} ${y})"><g transform="translate(${w/2} ${h/2}) rotate(${o.angle}) scale(${o.fx?-1:1} ${o.fy?-1:1})">${inner}</g></g>`
  }).join('')
- if(!shapes)return body
+ 
  const outline=(C.match(/M[^M]*?[zZ]/g)||[]).join('')||C
- return body+`<defs><clipPath id="${key}layers"><path clip-rule="evenodd" d="${outline}" ${reverse?'transform="translate('+w+' 0) scale(-1 1)"':''}/></clipPath></defs><g clip-path="url(#${key}layers)">${shapes}</g>`
+ if(shapes)body+=`<defs><clipPath id="${key}layers"><path clip-rule="evenodd" d="${outline}" ${reverse?'transform="translate('+w+' 0) scale(-1 1)"':''}/></clipPath></defs><g clip-path="url(#${key}layers)">${shapes}</g>`
+ if(!page.order?.length)return body
+ const root=new DOMParser().parseFromString('<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">'+body+'</svg>','image/svg+xml').documentElement
+ if(root.querySelector('parsererror'))return body
+ const nodes=[...root.querySelectorAll('[data-i]')]
+ const rank=node=>{const i=page.order.indexOf(node.getAttribute('data-i'));return i<0?Infinity:i}
+ nodes.sort((a,b)=>rank(a)-rank(b))
+ for(const node of nodes){
+ let child=node
+ for(let p=node.parentElement;p&&p!==root;p=p.parentElement){
+ const group=p.cloneNode(false)
+ group.removeAttribute('id');group.append(child);child=group
+ }
+ root.append(child)
+ }
+ return root.innerHTML
 }
 function graphics(){
  const panel=document.createElement('details')
@@ -370,8 +385,8 @@ function graphics(){
  }
  r=row()
  const index=p.items.indexOf(o)
- btn(r,'Para trás',()=>{if(index)p.items.splice(index-1,0,...p.items.splice(index,1))})
- btn(r,'Para frente',()=>p.items.splice(index+1,0,...p.items.splice(index,1)))
+ btn(r,'Para trás',()=>moveLayer(o.id,-1))
+ btn(r,'Para frente',()=>moveLayer(o.id,1))
  btn(r,'Excluir',()=>{p.items.splice(index,1);delete m.xy?.[o.id]})
  }
  function add(type,opts={}){
@@ -505,10 +520,21 @@ function graphics(){
  #modes{position:sticky;top:0;background:white;padding:12px 0 8px;z-index:6;border-radius:0;gap:0}
  #modes button{color:#64617b;border-bottom:2px solid #eeedf7;border-radius:0;padding:10px 0}
  #modes button[aria-pressed=true]{color:#5436c6;background:#f2eeff;border-color:#6647d9;border-radius:9px 9px 0 0}
- #tools{position:sticky;top:55px;z-index:5;display:grid;grid-template-columns:repeat(5,1fr);background:white;padding:4px 0 12px;gap:4px;border-bottom:1px solid #eeeef7;margin-bottom:14px}
+ #tools{position:sticky;top:55px;z-index:5;display:grid;grid-template-columns:repeat(6,1fr);background:white;padding:4px 0 12px;gap:4px;border-bottom:1px solid #eeeef7;margin-bottom:14px}
  #tools button{padding:8px 0;font-size:12px;border:0;color:#585672}
  #tools button:hover{background:#f2f0fc}
  #tools button[aria-pressed=true]{background:#5b42c8;color:white}
+ #tools{gap:1px}#layout #tools button{font-size:clamp(10px,1.2vw,12px);letter-spacing:-.3px}
+ #stack .bar{justify-content:space-between}
+ #stack p{font-size:13px}
+ #stack [data-layer]{display:grid;grid-template-columns:29px minmax(0,1fr) 37px 37px;align-items:center;margin:6px 0;border:1px solid #e2dff0;border-radius:12px;padding:3px}
+ #stack [aria-current=true]{background:#eeeaff;border-color:#684bcd}
+ #stack [data-layer].drop{outline:2px dashed #7250dd}
+ #stack button{padding:9px 4px;font-size:16px;border:none;background:none;color:#493592}
+ #stack #originalOrder{font-size:12px}
+ #stack button:disabled{opacity:.25}
+ #stack .layerName{font-size:14px;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#292340}
+ #stack .grip{font-size:22px;text-align:center;color:#736999;cursor:grab;touch-action:none;user-select:none}
  #tools svg{display:block;margin:0 auto 4px}
  #layout #graphics,#layout #job details:first-child{padding:0;margin:0;box-shadow:none;border:0}
  #layout #graphics .bar{gap:6px}
@@ -548,7 +574,9 @@ function graphics(){
  bar.id='tools'
  $('modes').after(bar)
  const paths=['M4 8V4h16v4M12 4v16M8 20h8','M3 4h18v16H3z M3 17l6-7 5 6 3-4 4 5 M16 8h1','M12 3l10 6-10 6L2 9z M2 14l10 6 10-6','M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M15 14v4h6v3M20 14h1','M3 6h5m4 0h9M8 4h4v4H8z M3 17h10m4 0h4M13 15h4v4h-4z']
- bar.innerHTML=['Texto','Objetos','Estilo','Códigos','Ajustes'].map((name,i)=>'<button><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+paths[i]+'"/></svg>'+name+'</button>').join('')
+ paths[2]='M12 3a9 9 0 1 0 0 18c5 0-3-7 4-7s6-11-4-11 M7 11h1M11 7h1M16 9h1'
+ paths.push('M2 7l10-5 10 5-10 5zM2 12l10 5 10-5M2 17l10 5 10-5')
+ bar.innerHTML=['Texto','Objetos','Estilo','Códigos','Ajustes','Camadas'].map((name,i)=>'<button><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+paths[i]+'"/></svg>'+name+'</button>').join('')
  panel.open=advanced.open=true
  const groups=new Map()
  function bind(n,...els){for(const el of els)groups.set(el,n)}
@@ -557,9 +585,56 @@ function graphics(){
  bind(2,$('colors'),$('fillFace').parentElement,$('photoBg').parentElement,$('clear').parentElement)
  bind(3,...['extra','link','code','codeSize'].map(id=>$(id).parentElement))
  bind(4,advanced.querySelector('.bar'),advanced.querySelector('p'),tool.querySelector('button[onclick="resetOne()"]'))
+ const stack=$('stack')||document.createElement('section')
+ stack.id='stack';bar.after(stack);bind(5,stack)
+ const editable=()=>[...preview.querySelectorAll('[data-i]')]
+ function selectLayer(id){
+ if(id.startsWith('obj')){selected=id;render()}
+ focusObject(id)
+ for(const row of stack.querySelectorAll('[data-layer]'))row.setAttribute('aria-current',row.dataset.layer===id)
+ }
+ function moveLayer(id,delta,target){
+ const order=editable().map(el=>el.dataset.i),from=order.indexOf(id)
+ if(from<0)return
+ const to=target?order.indexOf(target):Math.min(order.length-1,Math.max(0,from+delta))
+ if(to<0)return
+ order.splice(to,0,...order.splice(from,1))
+ page().order=order
+ active=id;draw();selectLayer(id)
+ }
+ function showStack(){
+ const nodes=editable().reverse()
+ stack.innerHTML='<div class="bar"><b>'+(rev?'Verso':'Frente')+' · '+nodes.length+' camadas</b><button id="originalOrder">Ordem original</button></div><p>O primeiro item fica na frente. Arraste pela alça ou use as setas.</p>'
+ $('originalOrder').onclick=()=>{delete page().order;draw()}
+ for(const [i,node] of nodes.entries()){
+ const id=node.dataset.i,object=page().items.find(o=>o.id===id)
+ const name=object?object.type+' '+id.slice(3):id==='logo'?'Logo':id==='code'?($('extra').value==='qr'?'QR Code':'Código de barras'):node.textContent.trim()||'Texto '+(nodes.length-i)
+ const row=document.createElement('div')
+ row.dataset.layer=id;row.setAttribute('aria-current',active===id)
+ row.innerHTML='<span class="grip" title="Arrastar camada">⠿</span><button class="layerName"></button><button aria-label="Mover para frente">↑</button><button aria-label="Mover para trás">↓</button>'
+ const [grip,label,up,down]=row.children
+ label.textContent=label.title=name
+ label.onclick=()=>selectLayer(id)
+ up.disabled=i===0;down.disabled=i===nodes.length-1
+ up.onclick=()=>moveLayer(id,1);down.onclick=()=>moveLayer(id,-1)
+ let target
+ grip.onpointerdown=e=>{e.preventDefault();grip.setPointerCapture(e.pointerId);selectLayer(id);target=null}
+ grip.onpointermove=e=>{
+ if(!grip.hasPointerCapture(e.pointerId))return
+ const hit=document.elementFromPoint(e.clientX,e.clientY)?.closest('[data-layer]')
+ target=hit?.dataset.layer
+ for(const r of stack.querySelectorAll('[data-layer]'))r.classList.toggle('drop',r===hit)
+ }
+ grip.onpointerup=()=>{if(target)moveLayer(id,0,target);else showStack()}
+ grip.onpointercancel=showStack
+ stack.append(row)
+ }
+ stack.insertAdjacentHTML('beforeend','<p>Fundo e detalhes fixos do molde</p>')
+ }
  const nav=[...bar.children]
  let section=0
  function sync(){
+ if(section===5)showStack()
  for(const [el,n] of groups)el.classList.toggle('off',n!==section)
  $('fields').classList.toggle('off',section!==0||rev)
  for(const id of ['back1','back2'])$(id).parentElement.classList.toggle('off',section!==0||!rev)
@@ -584,6 +659,7 @@ function graphics(){
  preview.addEventListener('pointerdown',e=>{
  const id=e.target.closest('[data-i]')?.dataset.i
  if(!id||bar.hidden)return
+ if(section===5){selectLayer(id);return}
  section=id==='code'?3:id==='logo'||id.startsWith('obj')?1:0;sync();tool.scrollTop=0
  })
  const infoMedia=matchMedia('(max-width:800px)')
