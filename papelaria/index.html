@@ -274,14 +274,15 @@ function studioUI(){
 }
 
 function decorate(m,reverse,body,key,C){
- const page=m.design?.[+reverse]
+ const transparent=reverse?m.clearBack:m.clear
+ const page=m.design?.[+reverse]||(transparent?{items:[]}:null)
  if(!page)return body
  const {w,h}=m
  if(page.transforms)body=body.replace(/data-i="([^"]+)" transform="translate\([^)]+\)/g,(part,id)=>{
  const t=page.transforms[id]
  return t?part+' translate('+t.x+' '+t.y+') rotate('+t.angle+') scale('+t.scale+') translate('+(-t.x)+' '+(-t.y)+')':part
  })
- const bg=page.bg
+ const bg=transparent?{color:"none"}:page.bg
  if(bg){
  let paint=bg.color,defs=''
  if(bg.src){
@@ -666,6 +667,119 @@ function graphics(){
  function infoPosition(){if(infoMedia.matches)$('layout').append($('info'));else board.after($('info'))}
  infoMedia.addEventListener('change',infoPosition);infoPosition()
  sync()
+ const palette=document.createElement('dialog')
+ palette.id='palette'
+ palette.setAttribute('aria-labelledby','toneTitle')
+ palette.innerHTML=`<form><div class="toneRow"><strong id="toneTitle"></strong><button type="button" id="dismissTone" aria-label="Fechar">×</button></div>
+ <div id="spectrum" tabindex="0" aria-label="Saturação e brilho. Use as setas para ajustar."><i></i></div>
+ <input type="range" aria-label="Matiz" id="hue" min="0" max="360" step=".1">
+ <div class="toneRow"><div id="contrast" title="Cor inicial e nova cor"></div><label for="hexValue">HEX</label><input id="hexValue" autocomplete="off" spellcheck="false" placeholder="#5943CE"></div>
+ <div id="toneError" role="status"></div>
+ <div class="toneRow"><b>Paleta</b><span id="rgbValue"></span></div><div id="samples"></div>
+ <div class="toneRow"><button type="button" id="cancelTone">Cancelar</button><button type="submit" class="go">Aplicar cor</button></div></form>`
+ document.body.append(palette)
+ if(!$('toneStyle')){
+ const css=document.createElement('style');css.id='toneStyle'
+ css.textContent=`
+ #palette{border:0;padding:20px;border-radius:22px;width:min(394px,94vw);max-height:94dvh;color:#262244;box-shadow:0 18px 70px #15113944}
+ #palette::backdrop{background:#16133370;backdrop-filter:blur(3px)}
+ .toneRow{display:flex;align-items:center;gap:10px;justify-content:space-between;font-size:14px}
+ #toneTitle{font-size:18px}#dismissTone{border:0;padding:3px 10px;font-size:22px}
+ #spectrum{height:clamp(110px,24dvh,190px);border-radius:13px;margin:16px 0 8px;position:relative;touch-action:none;cursor:crosshair;background:linear-gradient(transparent,#000),linear-gradient(90deg,#fff,transparent)}
+ #spectrum i{position:absolute;width:20px;height:20px;transform:translate(-50%,-50%);border:3px solid white;border-radius:50%;box-shadow:0 0 0 1px #1116,0 1px 6px #1118;pointer-events:none}
+ #hue{appearance:none;width:100%;padding:0;margin:12px 0 20px;height:14px;border:0;background:linear-gradient(90deg,#f00,#ff0,#0f0,#0ff,#00f,#f0f,#f00)}
+ #hue::-webkit-slider-thumb{appearance:none;border-radius:50%;width:23px;height:23px;background:var(--h);border:3px solid white;box-shadow:0 1px 6px #1117}
+ #contrast{height:42px;flex:1;border:1px solid #dedceb;border-radius:11px}
+ #hexValue{width:48%;font:600 16px monospace;text-transform:uppercase}
+ #rgbValue,#toneError{font-size:12px;color:#696680}#toneError{color:#ad233b;min-height:20px}
+ #samples{display:grid;grid-template-columns:repeat(8,1fr);gap:7px;margin:10px 0 20px}
+ #samples button{aspect-ratio:1;padding:0;border:1px solid #24194222;border-radius:9px}
+ #samples button:hover{outline:2px solid #7860ec}
+ #palette .toneRow:last-child button{flex:1}
+ #layout input[type=color]{cursor:pointer;border-radius:12px}
+ #layout input[type=color]::-webkit-color-swatch-wrapper{padding:0}
+ #layout input[type=color]::-webkit-color-swatch{border:0;border-radius:8px}
+ #layout #colors{gap:9px}
+ #layout #colors label{font-size:12px}
+ #layout #colors label:last-child{font-size:14px}
+ #layout #preview.transparent{background-color:#fff;background-image:conic-gradient(#e5e4ef 25%,white 0 50%,#e5e4ef 0 75%,white 0);background-size:20px 20px}
+ #layout label:has(#clear){background:#f3f1ff;border-radius:12px;padding:12px;display:flex;align-items:center;gap:8px}
+ #clear{width:18px;height:18px}
+ `
+ document.head.append(css)
+ }
+ let source,h=0,s=0,v=0,current
+ const sv=$('spectrum'),hue=$('hue'),hex=$('hexValue')
+ function paint(exact,typing=false){
+ const channel=n=>{const k=(n+h/60)%6;return Math.round(255*v*(1-s*Math.max(0,Math.min(k,4-k,1))))}
+ const rgb=[channel(5),channel(3),channel(1)]
+ current=exact||'#'+rgb.map(x=>x.toString(16).padStart(2,'0')).join('')
+ if(!typing)hex.value=current.toUpperCase()
+ $('toneError').textContent=''
+ $('rgbValue').textContent='RGB  '+rgb.join(' · ')
+ $('contrast').style.background='linear-gradient(90deg,'+source.value+' 50%,'+current+' 50%)'
+ sv.style.backgroundColor='hsl('+h+' 100% 50%)'
+ hue.value=h;hue.style.setProperty('--h',sv.style.backgroundColor)
+ sv.firstChild.style.left=s*100+'%';sv.firstChild.style.top=(1-v)*100+'%'
+ }
+ function readColor(val,typing=false){
+ let code=val.trim().replace(/^#/,'')
+ if(!/^(?:[a-f0-9]{3}|[a-f0-9]{6})$/i.test(code)){
+ $('toneError').textContent='Digite 3 ou 6 dígitos, por exemplo #5943CE.'
+ return false
+ }
+ if(code.length===3)code=[...code].map(x=>x+x).join('')
+ const [r,g,b]=code.match(/../g).map(t=>parseInt(t,16)/255)
+ v=Math.max(r,g,b);const delta=v-Math.min(r,g,b)
+ s=v?delta/v:0
+ if(delta)h=(360+60*(v===r?(g-b)/delta:v===g?2+(b-r)/delta:4+(r-g)/delta))%360
+ paint('#'+code,typing);return true
+ }
+ hex.oninput=()=>readColor(hex.value,true)
+ hex.onfocus=()=>hex.select()
+ hue.oninput=()=>{h=+hue.value;paint()}
+ const clamp=x=>Math.max(0,Math.min(1,x))
+ function pickPoint(e){
+ const b=sv.getBoundingClientRect()
+ s=clamp((e.clientX-b.left)/b.width);v=clamp(1-(e.clientY-b.top)/b.height);paint()
+ }
+ sv.onpointerdown=e=>{sv.setPointerCapture(e.pointerId);pickPoint(e)}
+ sv.onpointermove=e=>{if(sv.hasPointerCapture(e.pointerId))pickPoint(e)}
+ sv.onkeydown=e=>{
+ if(!e.key.startsWith('Arrow'))return
+ e.preventDefault();s=clamp(s+.01*((e.key==='ArrowRight')-(e.key==='ArrowLeft')))
+ v=clamp(v+.01*((e.key==='ArrowUp')-(e.key==='ArrowDown')));paint()
+ }
+ tool.addEventListener('click',e=>{
+ if(e.target.type!=='color')return
+ e.preventDefault();source=e.target
+ $('toneTitle').textContent=source.parentElement.firstChild.textContent.trim()
+ $('samples').replaceChildren()
+ const swatches=[...new Set([...models[cur].c,source.value,...'FFFFFF E7E5F1 948FA9 22203E 000000 B78352 F2BE70 F1845B DB4669 B93586 774DD5 3751B8 2496CF 168D83 5CA855 E5CB54'.split(' ').map(x=>'#'+x)].map(t=>t.toUpperCase()))]
+ for(const color of swatches.slice(0,16)){
+ const b=document.createElement('button');b.type='button';b.style.background=color;b.title=color;b.setAttribute('aria-label',color);b.onclick=()=>readColor(color);$('samples').append(b)
+ }
+ h=0;readColor(source.value);palette.showModal()
+ },true)
+ $('dismissTone').onclick=$('cancelTone').onclick=()=>palette.close()
+ palette.firstChild.onsubmit=e=>{
+ e.preventDefault()
+ if(!readColor(hex.value,true))return
+ palette.close();source.value=current;source.dispatchEvent(new Event('input',{bubbles:true}))
+ }
+ const clear=$('clear')
+ clear.removeAttribute('onchange')
+ clear.onchange=()=>{models[cur][rev?'clearBack':'clear']=clear.checked;draw()}
+ const previousDraw=draw
+ draw=function(){
+ previousDraw()
+ const m=models[cur]
+ clear.checked=!!(rev?m.clearBack:m.clear)
+ clear.parentElement.lastChild.textContent='Fundo transparente '+(rev?'no verso':'na frente')
+ preview.classList.toggle('transparent',clear.checked)
+ $('fillFace').parentElement.firstChild.textContent=rev?'Fundo do verso':'Fundo da frente'
+ $('colors').querySelector('label').firstChild.textContent='Cor base'
+ }
 }
 
 async function launch(){
@@ -678,9 +792,9 @@ async function launch(){
  if(!res.ok)throw Error()
  let html=await res.text()
  if(!html.includes('function batch()')||!html.includes('function geo('))throw Error()
- html=html.replace('return root+body+(g?guides:', 'body=decorate(m,reverse,body,key,C);return root+body+(g?guides:').replace("if(s=='flag')return 'M0 0H50V80L25 69L0 80Z'","if(s=='flag')return 'M0 0H'+w+'V'+h+'L'+w/2+' '+(h-11)+'L0 '+h+'Z'")
+ html=html.replace('B&&!m.clear?m.c[0]', 'B&&!(reverse?m.clearBack:m.clear)?(m.design?.[+reverse]?.bg?.color||m.c[0])').replace('return root+body+(g?guides:', 'body=decorate(m,reverse,body,key,C);return root+body+(g?guides:').replace("if(s=='flag')return 'M0 0H50V80L25 69L0 80Z'","if(s=='flag')return 'M0 0H'+w+'V'+h+'L'+w/2+' '+(h-11)+'L0 '+h+'Z'")
  .replace('rect(0,120,180,60)','rect(0,120,W,60)').replace('rect(38,25,104,60)','rect(x-52,25,104,60)')
- .replace('let copy=document.documentElement.cloneNode(true);',"let copy=document.documentElement.cloneNode(true);copy.querySelector('#transformUI')?.remove();copy.querySelector('#graphics')?.remove();copy.querySelector('#production')?.remove();copy.querySelector('#pack')?.remove();copy.querySelector('#state').dataset.active=cur;")
+ .replace('let copy=document.documentElement.cloneNode(true);',"let copy=document.documentElement.cloneNode(true);copy.querySelector('#palette')?.remove();copy.querySelector('#transformUI')?.remove();copy.querySelector('#graphics')?.remove();copy.querySelector('#production')?.remove();copy.querySelector('#pack')?.remove();copy.querySelector('#state').dataset.active=cur;")
  .replace('Reduza a sangria ou a escala para caber em A4.','Reduza a sangria ou permita girar a folha. A escala permanece em 100%.')
  const pos=html.lastIndexOf('back()')
  if(pos<0)throw Error()
