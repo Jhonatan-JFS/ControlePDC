@@ -245,15 +245,15 @@ function studioUI(){
  advanced.open=false
  tools.insertAdjacentHTML('afterbegin','<div id=modes>'+['Editar','Lote','Corte e SVG','Custos'].map(t=>'<button>'+t+'</button>').join('')+'</div>')
  tools.querySelector('b').textContent='Personalizar arte'
- $('job').querySelectorAll('details')[1].querySelector('summary').textContent='Planilha e ajustes de impressão'
+ $('job').querySelectorAll(':scope > details')[1].querySelector('summary').textContent='Planilha e ajustes de impressão'
  const actions=$('job').lastElementChild
  actions.querySelector('button:last-child').remove()
  actions.querySelector('button:nth-child(2)').id='artDownload'
  $('job').querySelector('button[onclick="png()"]').parentElement.id='formats'
- $('job').querySelectorAll('details')[1].querySelector('p:last-child').textContent='A margem pontilhada é apenas uma referência. Imprima em A4 a 100% e confira a régua de 50 mm.'
+ $('job').querySelectorAll(':scope > details')[1].querySelector('p:last-child').textContent='A margem pontilhada é apenas uma referência. Imprima em A4 a 100% e confira a régua de 50 mm.'
  }
  const modes=[...$('modes').children]
- const [extra,lot,cost]=$('job').querySelectorAll('details')
+ const [extra,lot,cost]=$('job').querySelectorAll(':scope > details')
  function switchTo(n){
  modes.forEach((b,i)=>b.setAttribute('aria-pressed',i===n))
  for(const el of tools.children)if(el.id!=='modes'&&el.id!=='job')el.hidden=el.tagName==='P'&&el.id!=='msg'?n!==1:n!==0
@@ -782,6 +782,96 @@ function graphics(){
  }
 }
 
+function setupDuplex(){
+ const faces=$('faces'),job=$('job'),printButton=job.querySelector('[onclick="batch()"]')
+ if(!$('duplex')){
+ const block=document.createElement('div')
+ block.id='duplex'
+ faces.options[2].text='Frente e verso'
+ block.append(faces.parentElement)
+ job.querySelectorAll('details')[1].before(block)
+ block.insertAdjacentHTML('beforeend',`<div id="bothSides">
+ <label>Modo de impressão<select id="printMode">
+ <option value="manual">Manual · pausar a cada face</option>
+ <option value="normal">Duplex automático / PDF sem pausas</option>
+ <option value="1">PDF · 1 página em branco por par</option>
+ <option value="2">PDF · 2 páginas em branco por par</option>
+ </select></label><p id="modeHint"></p></div>
+ <div id="flipControls"><label>Virada do papel<select id="edge"><option value="long">Borda longa · como um livro</option><option value="short">Borda curta · como um calendário</option></select></label>
+ <p>Faça uma prova com uma seta no topo do papel. Confira qual lado recebe tinta e qual ponta entra primeiro. Use A4 em tamanho real, sem margens nem ajuste automático.</p>
+ <details><summary>Ajustar encaixe do verso</summary><p>Olhe o verso contra a luz. Valores positivos deslocam a impressão para a direita e para baixo, na orientação da página enviada.</p><div class="bar"><label>X (mm)<input id="backX" type="number" min="-5" max="5" step="0.1" value="0"></label><label>Y (mm)<input id="backY" type="number" min="-5" max="5" step="0.1" value="0"></label></div></details></div>`)
+ const style=document.createElement('style')
+ style.textContent=`@media screen{#duplex{background:#f6f4ff;padding:5px 14px 12px;border-radius:14px;margin-bottom:12px}#duplex p{font-size:13px}#manualSheet{color:#282144;border:0;border-radius:19px;padding:22px;width:min(410px,93vw);box-shadow:0 16px 60px #18143833}#manualSheet::backdrop{background:#17133288}#manualSheet small{color:#6347ca}#manualSheet h2{font:700 22px system-ui;margin:10px 0}#manualSheet button{width:100%;margin-top:8px}#manualSheet p{font-size:14px}}@media print{#manualSheet,#manualSheet::backdrop{display:none!important}}`
+ document.head.append(style)
+ }
+ const mode=$('printMode'),edge=$('edge')
+ function status(){
+ const pair=faces.value==='d'
+ $('bothSides').hidden=!pair
+ $('flipControls').hidden=faces.value==='f'
+ printButton.textContent=pair&&mode.value==='manual'?'Iniciar impressão manual':'Imprimir lote / PDF'
+ $('modeHint').textContent=mode.value==='manual'?'Uma folha por vez. Desative o duplex da impressora. Recoloque o papel e confirme cada impressão.':mode.value==='normal'?'No driver, selecione a mesma borda de virada. Para salvar em PDF, as faces ficam em páginas consecutivas.':'Desative o duplex e a opção de ignorar páginas em branco. Cada intervalo consome papel e não garante tempo para recolocar a folha. Para lotes, prefira o modo manual.'
+ }
+ faces.onchange=mode.onchange=status;status()
+ $('manualSheet')?.remove()
+ const modal=document.createElement('dialog')
+ modal.id='manualSheet'
+ document.body.append(modal)
+ const originalBatch=batch
+ let sheets=[],index=0
+ function step(){
+ const verso=index%2===1,done=index===sheets.length
+ const number=Math.min(sheets.length/2,1+Math.floor(index/2))
+ modal.innerHTML=`<small>FOLHA ${number} DE ${sheets.length/2}</small>
+ <h2>${done?'Confira a última folha':verso?'Recoloque a folha '+number:'Prepare a folha '+number}</h2>
+ <p>${done?'Se a impressão saiu corretamente, finalize o lote.':verso?'Espere a frente sair e a tinta secar. Reinsira a mesma folha para imprimir no lado em branco. Virada pela borda '+(edge.value==='short'?'curta.':'longa.'):'Coloque uma folha nova. Imprima apenas uma cópia em A4 a 100%, com o duplex desativado.'}</p>
+ <button class="go" id="nextPrint">${done?'Finalizar':verso?'Folha recolocada · imprimir verso':'Imprimir frente'}</button>
+ ${index?'<button id="retryPrint">Repetir '+(index%2?'frente':'verso')+' da folha '+Math.ceil(index/2)+'</button>':''}
+ ${done?'':'<button id="stopPrint">Encerrar lote</button>'}`
+ $('nextPrint').onclick=()=>{if(done){modal.close();sheets=[]}else send(index)}
+ if(index)$('retryPrint').onclick=()=>send(index-1)
+ if(!done)$('stopPrint').onclick=()=>{modal.close();sheets=[]}
+ modal.showModal()
+ }
+ function send(i){
+ modal.close();index=i+1
+ $('paper').innerHTML=sheets[i]
+ requestAnimationFrame(()=>requestAnimationFrame(async()=>{
+ await document.fonts.ready
+ try{window.print()}finally{step()}
+ }))
+ }
+ batch=function(){
+ if(faces.value==='f')return originalBatch()
+ if(!$('backX').reportValidity()||!$('backY').reportValidity())return
+ const output=printNow
+ let html
+ try{printNow=value=>{html=value};originalBatch()}finally{printNow=output}
+ if(!html)return
+ const wrapper=document.createElement('div')
+ wrapper.innerHTML=html
+ const pair=faces.value==='d',flip=edge.value==='short'
+ const dx=Math.max(-5,Math.min(5,+$('dx').value))
+ for(const [i,sheet] of [...wrapper.children].entries()){
+ if(pair&&i%2===0)continue
+ for(const piece of [...sheet.children].slice(1)){
+ let x=parseFloat(piece.style.left)-2*dx,y=parseFloat(piece.style.top)
+ if(flip){
+ x=210-x-parseFloat(piece.style.width)
+ y=297-y-parseFloat(piece.style.height)
+ piece.style.transform='rotate(180deg)'
+ }
+ piece.style.left=(x+(+$('backX').value))+'mm'
+ piece.style.top=(y+(+$('backY').value))+'mm'
+ }
+ if(pair&&['1','2'].includes(mode.value))for(let j=0;j<+mode.value;j++)sheet.insertAdjacentHTML('beforebegin','<div class="sheet blank"></div>')
+ }
+ if(pair&&mode.value==='manual'){
+ sheets=[...wrapper.children].map(el=>el.outerHTML);index=0;step()
+ }else output(wrapper.innerHTML)
+ }
+}
+
 async function launch(){
  const params=new URLSearchParams(location.search),i=Number(params.get('colecao'))-1,j=Number(params.get('modelo'))-1
  if(!Number.isInteger(i)||!books[i])return show(7)
@@ -794,11 +884,11 @@ async function launch(){
  if(!html.includes('function batch()')||!html.includes('function geo('))throw Error()
  html=html.replace('B&&!m.clear?m.c[0]', 'B&&!(reverse?m.clearBack:m.clear)?(m.design?.[+reverse]?.bg?.color||m.c[0])').replace('return root+body+(g?guides:', 'body=decorate(m,reverse,body,key,C);return root+body+(g?guides:').replace("if(s=='flag')return 'M0 0H50V80L25 69L0 80Z'","if(s=='flag')return 'M0 0H'+w+'V'+h+'L'+w/2+' '+(h-11)+'L0 '+h+'Z'")
  .replace('rect(0,120,180,60)','rect(0,120,W,60)').replace('rect(38,25,104,60)','rect(x-52,25,104,60)')
- .replace('let copy=document.documentElement.cloneNode(true);',"let copy=document.documentElement.cloneNode(true);copy.querySelector('#palette')?.remove();copy.querySelector('#transformUI')?.remove();copy.querySelector('#graphics')?.remove();copy.querySelector('#production')?.remove();copy.querySelector('#pack')?.remove();copy.querySelector('#state').dataset.active=cur;")
+ .replace('let copy=document.documentElement.cloneNode(true);',"let copy=document.documentElement.cloneNode(true);copy.querySelector('#manualSheet')?.remove();copy.querySelector('#palette')?.remove();copy.querySelector('#transformUI')?.remove();copy.querySelector('#graphics')?.remove();copy.querySelector('#production')?.remove();copy.querySelector('#pack')?.remove();copy.querySelector('#state').dataset.active=cur;")
  .replace('Reduza a sangria ou a escala para caber em A4.','Reduza a sangria ou permita girar a folha. A escala permanece em 100%.')
  const pos=html.lastIndexOf('back()')
  if(pos<0)throw Error()
- html=html.slice(0,pos)+';'+decorate.toString()+';('+installProduction.toString()+')();('+studioUI.toString()+')();('+graphics.toString()+')();\nback();\n'+"if($('state').dataset.active)edit(+$('state').dataset.active);else "+(sizes[i][j]?'edit('+j+');':params.has('vetores')?'back();':'edit(0);')+(params.has('vetores')?"document.getElementById('pack').focus();":'')+html.slice(pos+6)
+ html=html.slice(0,pos)+';'+decorate.toString()+';('+installProduction.toString()+')();('+studioUI.toString()+')();('+graphics.toString()+')();('+setupDuplex.toString()+')();\nback();\n'+"if($('state').dataset.active)edit(+$('state').dataset.active);else "+(sizes[i][j]?'edit('+j+');':params.has('vetores')?'back();':'edit(0);')+(params.has('vetores')?"document.getElementById('pack').focus();":'')+html.slice(pos+6)
  const frame=document.createElement('iframe');frame.title=books[i][1];frame.style='position:fixed;inset:0;width:100%;height:100%;border:none';frame.srcdoc=html;document.body.replaceChildren(frame)
  }catch{ $('app').innerHTML='<p>Não foi possível carregar o editor. Recarregue a página.</p>' }
 }
