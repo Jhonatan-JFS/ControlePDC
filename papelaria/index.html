@@ -146,6 +146,133 @@ function installProduction(){
  compute=function(){oldCompute();refreshLayers()}
  for(const id of ['qty','rotate','bleed','dx','dy'])$(id).addEventListener('input',refreshLayers)
 }
+function studioUI(){
+ const head=document.querySelector('header'),tools=document.querySelector('#layout>aside')
+ if(!$('studio')){
+ const css=document.createElement('style')
+ css.id='studio'
+ css.textContent=`@media screen{
+ body{background:#f4f4fb;font:15px/1.5 system-ui,sans-serif;color:#22213f;--purple:#5944cc;--line:#e3e2ef}
+ main *,header *{min-width:0}
+ header{padding:15px max(4%,(100% - 1260px)/2);background:linear-gradient(115deg,#181839,#382776 75%,#5841bf);display:flex;align-items:center;gap:12px}
+ header strong{background:#ffdaa1;color:#262044;font:italic bold 22px Georgia;border-radius:13px;padding:10px}
+ header small{display:block;font-size:10px;letter-spacing:1.6px;color:#ffdfae}
+ h1{font:600 21px system-ui;margin:1px 0}
+ header button{margin-left:auto;background:#ffdda8;border:0;color:#2e2146}
+ main{width:min(1260px,92%);margin:18px auto 50px}
+ button,input,select,textarea{font:inherit;border:1px solid var(--line);border-radius:11px;padding:11px;color:#312b56;background:white;max-width:100%}
+ button,summary{font-size:14px;font-weight:650;cursor:pointer}
+ button:hover,.go,#modes button[aria-pressed=true],#facesUI button[aria-pressed=true]{background:var(--purple);color:white;border-color:transparent}
+ button:focus-visible,input:focus,select:focus{outline:3px solid #bbaff9}
+ #editor>.bar{display:grid;grid-template-columns:auto 1fr auto}
+ #pick{width:100%!important;font-weight:650}
+ #layout{grid-template-columns:minmax(0,1.3fr) minmax(365px,1fr);gap:22px;align-items:start;margin-top:14px}
+ #layout>div{position:sticky;top:12px}
+ #board,#layout>aside,#home article,details{border:1px solid var(--line);border-radius:20px;background:white;padding:17px;box-shadow:0 5px 18px #241b6706}
+ #board{padding:10px}
+ #facesUI,#modes{display:flex;align-items:center;gap:5px}
+ #facesUI{margin-bottom:10px}
+ #facesUI span{margin-left:auto;font-size:13px;font-weight:650;color:#5843a4}
+ #facesUI button{padding:7px 12px;border-radius:9px}
+ #preview,#gallery figure{position:static;overflow:hidden;margin:0;border-radius:14px;background-color:#eeedf7;background-image:radial-gradient(#ceccdf .8px,transparent .9px);background-size:15px 15px}
+ #preview{height:clamp(300px,52vh,590px);padding:22px}
+ #preview svg,#gallery svg{width:100%;height:100%;min-height:0;filter:drop-shadow(0 7px 6px #25214026)}
+ #preview [data-i]{touch-action:none}
+ #info{border:none;background:none;padding:12px 5px;overflow-wrap:anywhere}
+ #info p{margin:4px 0;font-size:13px}
+ #modes{padding:4px;background:#f1effa;border-radius:13px;margin-bottom:16px}
+ #modes button{flex:1;border:0;background:none;padding:11px 3px;font-size:13px}
+ #layout>aside>b{font: bold 22px Georgia}
+ label{font-size:13px;margin:13px 0;color:#4b4866}
+ input,select,textarea{font-size:16px}
+ #colors{display:grid;grid-template-columns:repeat(3,1fr)}
+ #colors label{margin:0}
+ #colors label:last-child{grid-column:1/-1}
+ #colors input[type=color]{width:100%;height:42px;padding:3px}
+ #job details{padding:13px;border-radius:13px;box-shadow:none}
+ #job .bar label{flex:1}
+ #job .bar button{flex:auto}
+ #production>div{border-radius:14px}
+ #pages button{margin:5px 5px 0 0}
+ #gallery{grid-template-columns:repeat(auto-fill,minmax(min(285px,100%),1fr));align-items:stretch}
+ #gallery article{display:flex;flex-direction:column;gap:9px}
+ #gallery article:hover{border-color:#8167dd}
+ #gallery figure{height:210px}
+ #gallery article p{margin:0}
+ #gallery article p:first-of-type{font-weight:650;color:#624eb6}
+ #gallery button{margin-top:auto;background:var(--purple);color:white}
+ #home>.bar{margin-bottom:12px}
+ #home>p{color:#65617e}
+ #home>details{padding:14px}
+ #pack{color:#503dbb}
+ #pack:hover{color:white}
+ #home h2{font: bold 29px Georgia}
+ @media(max-width:800px){
+ #layout{grid-template-columns:100%;gap:6px}
+ #layout>div{position:static}
+ main{margin-top:12px;width:94%}
+ header{padding:12px 3%;gap:9px}
+ h1{font-size:17px}header small{font-size:9px}header strong{font-size:18px}
+ #editor>.bar{grid-template-columns:auto minmax(0,1fr);gap:7px}
+ #editor>.bar button,#pick{font-size:13px;padding:11px 8px}
+ #layout{margin-top:10px}
+ #preview{height:clamp(196px,32svh,330px);padding:14px}
+ #layout>aside{padding:12px}
+ #info{padding:8px 4px}
+ #info b,#info p:first-of-type{display:none}
+ #info p{font-size:12px}
+ #modes{position:sticky;top:4px;z-index:4}
+ #modes button{font-size:12px}
+ #home>.bar button{flex:1}
+ #gallery{gap:12px}
+ }
+}`
+ document.head.append(css)
+ head.innerHTML='<strong>JS</strong><div><small>CREATIVE STUDIO</small><h1></h1><span hidden id=sub></span></div><button onclick="save()" title="Salvar arquivo editado">Salvar ↓</button>'
+ head.querySelector('h1').textContent=title
+ $('home').insertAdjacentHTML('afterbegin','<h2>Modelos da coleção</h2>')
+ $('home').querySelector('.bar button:nth-child(2)').remove()
+ const menu=$('editor').firstElementChild
+ menu.firstElementChild.textContent='‹ Modelos'
+ $('pick').setAttribute('aria-label','Modelo atual')
+ $('colors').after(menu.lastElementChild)
+ const board=document.createElement('div');board.id='board'
+ board.innerHTML='<div id=facesUI><button onclick="side(false)">Frente</button><button onclick="side(true)">Verso</button><span id=measure></span></div>'
+ $('preview').before(board);board.append($('preview'))
+ const advanced=$('job').firstElementChild
+ advanced.querySelector('.bar').querySelectorAll('button').forEach((b,i)=>{if(i<2)b.remove()})
+ advanced.querySelector('summary').textContent='Fonte, verso, imagens e códigos'
+ advanced.open=false
+ tools.insertAdjacentHTML('afterbegin','<div id=modes>'+['Editar','Lote','Corte e SVG','Custos'].map(t=>'<button>'+t+'</button>').join('')+'</div>')
+ tools.querySelector('b').textContent='Personalizar arte'
+ $('job').querySelectorAll('details')[1].querySelector('summary').textContent='Planilha e ajustes de impressão'
+ const actions=$('job').lastElementChild
+ actions.querySelector('button:last-child').remove()
+ actions.querySelector('button:nth-child(2)').id='artDownload'
+ $('job').querySelector('button[onclick="png()"]').parentElement.id='formats'
+ $('job').querySelectorAll('details')[1].querySelector('p:last-child').textContent='A margem pontilhada é apenas uma referência. Imprima em A4 a 100% e confira a régua de 50 mm.'
+ }
+ const modes=[...$('modes').children]
+ const [extra,lot,cost]=$('job').querySelectorAll('details')
+ function switchTo(n){
+ modes.forEach((b,i)=>b.setAttribute('aria-pressed',i===n))
+ for(const el of tools.children)if(el.id!=='modes'&&el.id!=='job')el.hidden=el.tagName==='P'&&el.id!=='msg'?n!==1:n!==0
+ for(const el of $('job').children){
+ el.hidden=el===extra?n!==0:el===cost?n!==3:el.id==='formats'||el.id==='production'?n!==2:el===$('qty').parentElement.parentElement?n===0:el===$('guides').parentElement?n!==1&&n!==2:el===$('job').lastElementChild?n!==1&&n!==2:n!==1
+ }
+ $('artDownload').hidden=n!==2
+ if(n===3){cost.open=true;compute()}
+ }
+ modes.forEach((b,i)=>b.onclick=()=>switchTo(i))
+ const priorEdit=edit,priorSide=side
+ function face(){
+ $('measure').textContent=models[cur].w+' × '+models[cur].h+' mm'
+ $('facesUI').querySelectorAll('button').forEach((b,i)=>b.setAttribute('aria-pressed',!!i===rev))
+ }
+ side=function(v){priorSide(v);face()}
+ edit=function(i){priorEdit(i);face();switchTo(0)}
+}
+
 async function launch(){
  const params=new URLSearchParams(location.search),i=Number(params.get('colecao'))-1,j=Number(params.get('modelo'))-1
  if(!Number.isInteger(i)||!books[i])return show(7)
@@ -162,7 +289,7 @@ async function launch(){
  .replace('Reduza a sangria ou a escala para caber em A4.','Reduza a sangria ou permita girar a folha. A escala permanece em 100%.')
  const pos=html.lastIndexOf('back()')
  if(pos<0)throw Error()
- html=html.slice(0,pos)+';('+installProduction.toString()+')();\nback();\n'+"if($('state').dataset.active)edit(+$('state').dataset.active);else "+(sizes[i][j]?'edit('+j+');':'back();')+(params.has('vetores')?"document.getElementById('pack').focus();":'')+html.slice(pos+6)
+ html=html.slice(0,pos)+';('+installProduction.toString()+')();('+studioUI.toString()+')();\nback();\n'+"if($('state').dataset.active)edit(+$('state').dataset.active);else "+(sizes[i][j]?'edit('+j+');':params.has('vetores')?'back();':'edit(0);')+(params.has('vetores')?"document.getElementById('pack').focus();":'')+html.slice(pos+6)
  const frame=document.createElement('iframe');frame.title=books[i][1];frame.style='position:fixed;inset:0;width:100%;height:100%;border:none';frame.srcdoc=html;document.body.replaceChildren(frame)
  }catch{ $('app').innerHTML='<p>Não foi possível carregar o editor. Recarregue a página.</p>' }
 }
