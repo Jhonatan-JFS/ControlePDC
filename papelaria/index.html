@@ -273,6 +273,149 @@ function studioUI(){
  edit=function(i){priorEdit(i);face();switchTo(0)}
 }
 
+function decorate(m,reverse,body,key,C){
+ const page=m.design?.[+reverse]
+ if(!page)return body
+ const {w,h}=m
+ const bg=page.bg
+ if(bg){
+ let paint=bg.color,defs=''
+ if(bg.src){
+ paint='url(#'+key+'bg)'
+ defs=`<defs><pattern id="${key}bg" width="${w}" height="${h}" patternUnits="userSpaceOnUse"><image width="${w}" height="${h}" preserveAspectRatio="xMidYMid slice" xlink:href="${bg.src}"/></pattern></defs>`
+ }
+ body=defs+body.replace(/(<(?:rect|path)\b[^>]*?\sfill=")[^"]*"/,(_,a)=>a+paint+'"')
+ }
+ const shapes=page.items.map(o=>{
+ const [x,y]=m.xy?.[o.id]||[0,0],L=o.length
+ let inner
+ if(o.src){
+ const H=L*o.ratio
+ inner=`<image x="${-L/2}" y="${-H/2}" width="${L}" height="${H}" xlink:href="${o.src}"/>`
+ }else{
+ let d='M'+(-L/2)+' 0'
+ if(o.type==='Onda'){
+ const n=Math.ceil(L/o.period*24)
+ for(let i=1;i<=n;i++){
+ const t=L*i/n
+ d+='L'+(t-L/2).toFixed(4)+' '+(o.amp*Math.sin(2*Math.PI*t/o.period)).toFixed(4)
+ }
+ }else d+='H'+L/2
+ inner=`<path d="${d}" stroke="${o.color}" stroke-width="${o.thick}" fill="none" stroke-linejoin="round" stroke-linecap="round"/>`
+ }
+ return `<g data-i="${o.id}" transform="translate(${x} ${y})"><g transform="translate(${w/2} ${h/2}) rotate(${o.angle}) scale(${o.fx?-1:1} ${o.fy?-1:1})">${inner}</g></g>`
+ }).join('')
+ if(!shapes)return body
+ const outline=(C.match(/M[^M]*?[zZ]/g)||[]).join('')||C
+ return body+`<defs><clipPath id="${key}layers"><path clip-rule="evenodd" d="${outline}" ${reverse?'transform="translate('+w+' 0) scale(-1 1)"':''}/></clipPath></defs><g clip-path="url(#${key}layers)">${shapes}</g>`
+}
+function graphics(){
+ const panel=document.createElement('details')
+ panel.id='graphics'
+ $('fields').before(panel)
+ panel.innerHTML=`<summary>Imagens, fundo e linhas</summary>
+ <p id=which></p>
+ <div class=bar><button id=addPic>＋ Imagem</button><button id=straight>╱ Reta</button><button id=wave>∿ Onda</button></div>
+ <input hidden type=file multiple id=pics accept="image/png,image/jpeg,image/webp">
+ <label>Fundo da face atual<input type=color id=fillFace></label>
+ <div class=bar><button id=photoBg>Imagem de fundo</button><button id=resetBg>Fundo original</button></div>
+ <input hidden type=file id=bgFile accept="image/png,image/jpeg,image/webp">
+ <button id=useLogo style="margin-top:10px">Editar logo como imagem</button>
+ <label>Elemento selecionado<select id=objects></select></label><div id=properties></div>`
+ const page=()=>((models[cur].design??={})[+rev]??={items:[]})
+ let selected
+ const point=o=>((models[cur].xy??={})[o.id]??=[0,0])
+ function render(){
+ const m=models[cur],p=page()
+ $('which').textContent=(rev?'Verso':'Frente')+' · Arraste na prévia ou ajuste em milímetros.'
+ $('fillFace').value=p.bg?.color||m.c[0]
+ $('useLogo').hidden=!m.logo||!!m.onBack!==rev
+ const list=$('objects'),props=$('properties')
+ list.replaceChildren();props.replaceChildren()
+ p.items.forEach((o,i)=>list.add(new Option((i+1)+' · '+o.type,o.id)))
+ if(!p.items.length){list.add(new Option('Nenhum elemento'));return}
+ const o=p.items.find(a=>a.id===selected)||p.items.at(-1)
+ list.value=selected=o.id
+ const row=()=>{let r=document.createElement('div');r.className='bar';props.append(r);return r}
+ function btn(r,t,fn){let b=document.createElement('button');b.textContent=t;b.onclick=()=>{fn();draw();render()};r.append(b)}
+ function field(r,label,target,k,min,max,step=.1){
+ const l=document.createElement('label'),input=document.createElement('input')
+ l.style.flex='1 1 105px';l.textContent=label;l.append(input);r.append(l)
+ input.type='number';input.min=min;input.max=max;input.step=step;input.value=+target[k].toFixed(3)
+ input.oninput=()=>{if(input.value!==''&&+input.value>=min&&+input.value<=max){target[k]=+input.value;draw()}}
+ input.onchange=()=>input.value=target[k]
+ }
+ let r=row()
+ btn(r,'Centralizar horizontal',()=>point(o)[0]=0)
+ btn(r,'Centralizar vertical',()=>point(o)[1]=0)
+ r=row()
+ field(r,'Deslocar X',point(o),0,-1000,1000)
+ field(r,'Deslocar Y',point(o),1,-1000,1000)
+ r=row()
+ field(r,o.src?'Largura (mm)':'Comprimento (mm)',o,'length',.1,1000)
+ field(r,'Rotação (°)',o,'angle',-360,360,1)
+ r=row()
+ btn(r,'Girar 90°',()=>o.angle=(o.angle+90)%360)
+ btn(r,'Inverter ↔',()=>o.fx=!o.fx)
+ btn(r,'Inverter ↕',()=>o.fy=!o.fy)
+ if(!o.src){
+ r=row();field(r,'Espessura (mm)',o,'thick',.05,50,.05)
+ const l=document.createElement('label')
+ l.innerHTML='Cor da linha<input type=color>';l.lastChild.value=o.color;l.lastChild.oninput=e=>{o.color=e.target.value;draw()};r.append(l)
+ if(o.type==='Onda'){r=row();field(r,'Amplitude (mm)',o,'amp',0,100);field(r,'Onda (mm por ciclo)',o,'period',1,500)}
+ }
+ r=row()
+ const index=p.items.indexOf(o)
+ btn(r,'Para trás',()=>{if(index)p.items.splice(index-1,0,...p.items.splice(index,1))})
+ btn(r,'Para frente',()=>p.items.splice(index+1,0,...p.items.splice(index,1)))
+ btn(r,'Excluir',()=>{p.items.splice(index,1);delete m.xy?.[o.id]})
+ }
+ function add(type,opts={}){
+ const m=models[cur]
+ selected='obj'+(m.nextObject=(m.nextObject||0)+1)
+ page().items.push({id:selected,type,length:m.w*.65,angle:0,color:m.c[1],thick:.5,period:Math.max(1,m.w/6),amp:Math.min(3,m.h/12),...opts})
+ draw();render()
+ }
+ $('objects').onchange=e=>{selected=e.target.value;render()}
+ $('wave').onclick=()=>add('Onda')
+ $('straight').onclick=()=>add('Reta')
+ $('fillFace').oninput=e=>{page().bg={color:e.target.value};draw()}
+ $('resetBg').onclick=()=>{delete page().bg;render();draw()}
+ $('photoBg').onclick=()=>$('bgFile').click()
+ $('addPic').onclick=()=>$('pics').click()
+ async function load(files,background=false,logo=false){
+ const m=models[cur],face=rev
+ for(const file of files)try{
+ const src=logo?m.logo:await new Promise((resolve,reject)=>{
+ if(!/^image\/(png|jpeg|webp)$/.test(file.type))return reject()
+ const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=reject;reader.readAsDataURL(file)
+ })
+ const img=new Image();img.src=src;await img.decode()
+ if(models[cur]!==m||face!==rev)return
+ if(background){page().bg={src};render();draw();continue}
+ const ratio=img.height/img.width,length=logo?(+m.logoW||m.w*.25):Math.min(m.w,m.h/ratio)*.65
+ if(logo){
+ const [x,y]=m.xy?.logo||[0,0]
+ delete m.logo;delete m.xy?.logo
+ add('Imagem',{src,ratio,length})
+ m.xy[selected]=[x,2+length/2+y-m.h/2];render();draw()
+ }else add('Imagem',{src,ratio,length})
+ }catch{alert('Não foi possível abrir a imagem. Use PNG, JPEG ou WebP.')}
+ }
+ $('useLogo').onclick=()=>load([null],false,true)
+ for(const input of [$('pics'),$('bgFile')])input.onchange=()=>{load([...input.files],input.id==='bgFile');input.value=''}
+ const oldEdit=edit,oldSide=side,oldDraw=draw
+ edit=function(i){oldEdit(i);selected=null;render()}
+ side=function(v){oldSide(v);selected=null;render()}
+ draw=function(){oldDraw();$('useLogo').hidden=!models[cur].logo||!!models[cur].onBack!==rev}
+ panel.ontoggle=()=>{if(panel.open)render()}
+ $('preview').addEventListener('pointerdown',e=>{
+ const id=e.target.closest('[data-i]')?.dataset.i
+ if(id?.startsWith('obj')){selected=id;panel.open=true;render()}
+ })
+ $('preview').addEventListener('pointerup',()=>{if(panel.open)render()})
+}
+
 async function launch(){
  const params=new URLSearchParams(location.search),i=Number(params.get('colecao'))-1,j=Number(params.get('modelo'))-1
  if(!Number.isInteger(i)||!books[i])return show(7)
@@ -283,13 +426,13 @@ async function launch(){
  if(!res.ok)throw Error()
  let html=await res.text()
  if(!html.includes('function batch()')||!html.includes('function geo('))throw Error()
- html=html.replace("if(s=='flag')return 'M0 0H50V80L25 69L0 80Z'","if(s=='flag')return 'M0 0H'+w+'V'+h+'L'+w/2+' '+(h-11)+'L0 '+h+'Z'")
+ html=html.replace('return root+body+(g?guides:', 'body=decorate(m,reverse,body,key,C);return root+body+(g?guides:').replace("if(s=='flag')return 'M0 0H50V80L25 69L0 80Z'","if(s=='flag')return 'M0 0H'+w+'V'+h+'L'+w/2+' '+(h-11)+'L0 '+h+'Z'")
  .replace('rect(0,120,180,60)','rect(0,120,W,60)').replace('rect(38,25,104,60)','rect(x-52,25,104,60)')
- .replace('let copy=document.documentElement.cloneNode(true);',"let copy=document.documentElement.cloneNode(true);copy.querySelector('#production')?.remove();copy.querySelector('#pack')?.remove();copy.querySelector('#state').dataset.active=cur;")
+ .replace('let copy=document.documentElement.cloneNode(true);',"let copy=document.documentElement.cloneNode(true);copy.querySelector('#graphics')?.remove();copy.querySelector('#production')?.remove();copy.querySelector('#pack')?.remove();copy.querySelector('#state').dataset.active=cur;")
  .replace('Reduza a sangria ou a escala para caber em A4.','Reduza a sangria ou permita girar a folha. A escala permanece em 100%.')
  const pos=html.lastIndexOf('back()')
  if(pos<0)throw Error()
- html=html.slice(0,pos)+';('+installProduction.toString()+')();('+studioUI.toString()+')();\nback();\n'+"if($('state').dataset.active)edit(+$('state').dataset.active);else "+(sizes[i][j]?'edit('+j+');':params.has('vetores')?'back();':'edit(0);')+(params.has('vetores')?"document.getElementById('pack').focus();":'')+html.slice(pos+6)
+ html=html.slice(0,pos)+';'+decorate.toString()+';('+installProduction.toString()+')();('+studioUI.toString()+')();('+graphics.toString()+')();\nback();\n'+"if($('state').dataset.active)edit(+$('state').dataset.active);else "+(sizes[i][j]?'edit('+j+');':params.has('vetores')?'back();':'edit(0);')+(params.has('vetores')?"document.getElementById('pack').focus();":'')+html.slice(pos+6)
  const frame=document.createElement('iframe');frame.title=books[i][1];frame.style='position:fixed;inset:0;width:100%;height:100%;border:none';frame.srcdoc=html;document.body.replaceChildren(frame)
  }catch{ $('app').innerHTML='<p>Não foi possível carregar o editor. Recarregue a página.</p>' }
 }
