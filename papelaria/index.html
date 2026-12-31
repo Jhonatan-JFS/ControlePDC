@@ -277,6 +277,10 @@ function decorate(m,reverse,body,key,C){
  const page=m.design?.[+reverse]
  if(!page)return body
  const {w,h}=m
+ if(page.transforms)body=body.replace(/data-i="([^"]+)" transform="translate\([^)]+\)/g,(part,id)=>{
+ const t=page.transforms[id]
+ return t?part+' translate('+t.x+' '+t.y+') rotate('+t.angle+') scale('+t.scale+') translate('+(-t.x)+' '+(-t.y)+')':part
+ })
  const bg=page.bg
  if(bg){
  let paint=bg.color,defs=''
@@ -327,7 +331,7 @@ function graphics(){
  const point=o=>((models[cur].xy??={})[o.id]??=[0,0])
  function render(){
  const m=models[cur],p=page()
- $('which').textContent=(rev?'Verso':'Frente')+' · Arraste na prévia ou ajuste em milímetros.'
+ $('which').textContent=(rev?'Verso':'Frente')+' · Toque no objeto. Arraste o ponto roxo para ajustar o tamanho e o escuro para girar.'
  $('fillFace').value=p.bg?.color||m.c[0]
  $('useLogo').hidden=!m.logo||!!m.onBack!==rev
  const list=$('objects'),props=$('properties')
@@ -374,7 +378,7 @@ function graphics(){
  const m=models[cur]
  selected='obj'+(m.nextObject=(m.nextObject||0)+1)
  page().items.push({id:selected,type,length:m.w*.65,angle:0,color:m.c[1],thick:.5,period:Math.max(1,m.w/6),amp:Math.min(3,m.h/12),...opts})
- draw();render()
+ draw();render();focusObject(selected)
  }
  $('objects').onchange=e=>{selected=e.target.value;render()}
  $('wave').onclick=()=>add('Onda')
@@ -404,16 +408,93 @@ function graphics(){
  }
  $('useLogo').onclick=()=>load([null],false,true)
  for(const input of [$('pics'),$('bgFile')])input.onchange=()=>{load([...input.files],input.id==='bgFile');input.value=''}
+ const preview=$('preview'),board=$('board')
+ board.style.position='relative'
+ const ui=document.createElement('div')
+ ui.id='transformUI'
+ ui.style.cssText='position:absolute;inset:0;pointer-events:none;z-index:3'
+ ui.innerHTML=`<div style="position:absolute;border:1.6px solid #7041ef;box-shadow:0 0 0 1px #ffffffa8"></div><button aria-label="Redimensionar" title="Redimensionar"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" style="display:block;margin:auto"><path d="M5 5L19 19M5 12V5H12M12 19H19V12" fill="none" stroke="white" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/></svg></button><button aria-label="Girar" title="Girar"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" style="display:block;margin:auto"><path d="M20 10A8 8 0 1 0 19 16M20 4V10H14" fill="none" stroke="white" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/></svg></button>`
+ board.append(ui)
+ const [frame,size,turn]=ui.children
+ for(const b of [size,turn])b.style.cssText='position:absolute;transform:translate(-50%,-50%);touch-action:none;pointer-events:auto;user-select:none;border:2px solid white;border-radius:50%;width:36px;height:36px;padding:0;color:white;background:#5939c4;box-shadow:0 2px 7px #22104966;font: bold 23px/1 Arial;cursor:'+(b===size?'nwse-resize':'grab')
+ turn.style.background='#272049'
+ let active=null,drag=null
+ const item=()=>page().items.find(o=>o.id===active)
+ function outline(){
+ const el=active&&preview.querySelector('[data-i="'+active+'"]')
+ ui.hidden=!el
+ if(!el)return
+ const o=item(),box=el.getBBox(),mat=el.getScreenCTM(),area=ui.getBoundingClientRect()
+ if(!mat)return
+ const center=new DOMPoint(box.x+box.width/2,box.y+box.height/2).matrixTransform(mat)
+ const scale=Math.hypot(mat.a,mat.b)
+ const x=center.x-area.left,y=center.y-area.top
+ const w=Math.max(18,(o?o.length:box.width)*scale+6)
+ const h=Math.max(16,(o?(o.src?o.length*o.ratio:o.type==='Onda'?o.amp*2+o.thick:o.thick):box.height)*scale+6)
+ const angle=o?o.angle:Math.atan2(mat.b,mat.a)*180/Math.PI
+ const a=angle*Math.PI/180,c=Math.cos(a),s=Math.sin(a)
+ Object.assign(frame.style,{width:w+'px',height:h+'px',left:x+'px',top:y+'px',transform:'translate(-50%,-50%) rotate('+angle+'deg)'})
+ function place(b,u,v){
+ const clamp=(n,max)=>Math.max(19,Math.min(max-19,n))
+ b.style.left=clamp(x+u*c-v*s,area.width)+'px'
+ b.style.top=clamp(y+u*s+v*c,area.height)+'px'
+ }
+ place(size,w/2,h/2);place(turn,0,-h/2-29)
+ if(Math.hypot(parseFloat(size.style.left)-parseFloat(turn.style.left),parseFloat(size.style.top)-parseFloat(turn.style.top))<39)turn.style.left=(parseFloat(size.style.left)<area.width/2?parseFloat(size.style.left)+42:parseFloat(size.style.left)-42)+'px'
+ size.style.transform='translate(-50%,-50%) rotate('+angle+'deg)'
+ return {center,box,o}
+ }
+ function focusObject(id){active=id;outline()}
+ for(const button of [size,turn]){
+ button.onpointerdown=e=>{
+ if(drag||!e.isPrimary)return
+ e.preventDefault()
+ const result=outline();if(!result)return
+ const {center,box,o}=result
+ const obj=o||((page().transforms??={})[active]??={x:box.x+box.width/2,y:box.y+box.height/2,angle:0,scale:1})
+ const dx=e.clientX-center.x,dy=e.clientY-center.y
+ drag={id:e.pointerId,obj,center,initial:o?o.length:obj.scale,angle:obj.angle,dir:Math.atan2(dy,dx),distance:Math.max(1,Math.hypot(dx,dy)),o}
+ button.setPointerCapture(e.pointerId)
+ }
+ button.onpointermove=e=>{
+ if(drag?.id!==e.pointerId)return
+ const {obj,center,initial,angle,dir,distance,o}=drag
+ const dx=e.clientX-center.x,dy=e.clientY-center.y
+ if(button===turn)obj.angle=Math.round((angle+(Math.atan2(dy,dx)-dir)*180/Math.PI)%360)
+ else{
+ const value=initial*Math.hypot(dx,dy)/distance
+ if(o)o.length=Math.max(.1,Math.min(1000,Math.round(value*10)/10))
+ else obj.scale=Math.max(.05,Math.min(50,value))
+ }
+ draw()
+ }
+ button.onlostpointercapture=button.onpointerup=button.onpointercancel=e=>{
+ if(drag?.id===e.pointerId){drag=null;render();outline()}
+ }
+ }
  const oldEdit=edit,oldSide=side,oldDraw=draw
- edit=function(i){oldEdit(i);selected=null;render()}
- side=function(v){oldSide(v);selected=null;render()}
- draw=function(){oldDraw();$('useLogo').hidden=!models[cur].logo||!!models[cur].onBack!==rev}
+ edit=function(i){active=null;oldEdit(i);selected=null;render()}
+ side=function(v){active=null;oldSide(v);selected=null;render()}
+ draw=function(){oldDraw();$('useLogo').hidden=!models[cur].logo||!!models[cur].onBack!==rev
+ for(const path of preview.querySelectorAll('[data-i^=obj] path')){
+ const hit=path.cloneNode();hit.setAttribute('stroke','transparent');hit.setAttribute('vector-effect','non-scaling-stroke');hit.setAttribute('stroke-width','18');path.before(hit)
+ }
+ outline()}
  panel.ontoggle=()=>{if(panel.open)render()}
- $('preview').addEventListener('pointerdown',e=>{
+ preview.addEventListener('pointerdown',e=>{
  const id=e.target.closest('[data-i]')?.dataset.i
- if(id?.startsWith('obj')){selected=id;panel.open=true;render()}
+ if(id?.startsWith('obj')){selected=id;render()}
+ focusObject(id)
  })
- $('preview').addEventListener('pointerup',()=>{if(panel.open)render()})
+ preview.addEventListener('pointermove',()=>{
+ if(!moving)return
+ const t=page().transforms?.[moving.i]
+ if(t)moving.el.setAttribute('transform',moving.el.getAttribute('transform')+' translate('+t.x+' '+t.y+') rotate('+t.angle+') scale('+t.scale+') translate('+(-t.x)+' '+(-t.y)+')')
+ outline()
+ })
+ preview.addEventListener('pointerup',()=>{if(panel.open)render()})
+ new ResizeObserver(outline).observe(preview)
+ $('objects').addEventListener('change',()=>focusObject(selected))
 }
 
 async function launch(){
@@ -428,7 +509,7 @@ async function launch(){
  if(!html.includes('function batch()')||!html.includes('function geo('))throw Error()
  html=html.replace('return root+body+(g?guides:', 'body=decorate(m,reverse,body,key,C);return root+body+(g?guides:').replace("if(s=='flag')return 'M0 0H50V80L25 69L0 80Z'","if(s=='flag')return 'M0 0H'+w+'V'+h+'L'+w/2+' '+(h-11)+'L0 '+h+'Z'")
  .replace('rect(0,120,180,60)','rect(0,120,W,60)').replace('rect(38,25,104,60)','rect(x-52,25,104,60)')
- .replace('let copy=document.documentElement.cloneNode(true);',"let copy=document.documentElement.cloneNode(true);copy.querySelector('#graphics')?.remove();copy.querySelector('#production')?.remove();copy.querySelector('#pack')?.remove();copy.querySelector('#state').dataset.active=cur;")
+ .replace('let copy=document.documentElement.cloneNode(true);',"let copy=document.documentElement.cloneNode(true);copy.querySelector('#transformUI')?.remove();copy.querySelector('#graphics')?.remove();copy.querySelector('#production')?.remove();copy.querySelector('#pack')?.remove();copy.querySelector('#state').dataset.active=cur;")
  .replace('Reduza a sangria ou a escala para caber em A4.','Reduza a sangria ou permita girar a folha. A escala permanece em 100%.')
  const pos=html.lastIndexOf('back()')
  if(pos<0)throw Error()
