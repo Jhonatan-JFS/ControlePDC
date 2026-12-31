@@ -495,6 +495,101 @@ function graphics(){
  preview.addEventListener('pointerup',()=>{if(panel.open)render()})
  new ResizeObserver(outline).observe(preview)
  $('objects').addEventListener('change',()=>focusObject(selected))
+ const tool=$('modes').parentElement, advanced=$('job').firstElementChild
+ if(!$('menuStyle')){
+ const style=document.createElement('style')
+ style.id='menuStyle'
+ style.textContent=`@media screen{
+ #layout .off,#graphics summary,#job details:first-child>summary,#layout>aside>b{display:none!important}
+ #layout>aside{padding:0 16px 16px;max-height:calc(100dvh - 32px);overflow:auto;scrollbar-width:thin;scroll-padding-top:132px}
+ #modes{position:sticky;top:0;background:white;padding:12px 0 8px;z-index:6;border-radius:0;gap:0}
+ #modes button{color:#64617b;border-bottom:2px solid #eeedf7;border-radius:0;padding:10px 0}
+ #modes button[aria-pressed=true]{color:#5436c6;background:#f2eeff;border-color:#6647d9;border-radius:9px 9px 0 0}
+ #tools{position:sticky;top:55px;z-index:5;display:grid;grid-template-columns:repeat(5,1fr);background:white;padding:4px 0 12px;gap:4px;border-bottom:1px solid #eeeef7;margin-bottom:14px}
+ #tools button{padding:8px 0;font-size:12px;border:0;color:#585672}
+ #tools button:hover{background:#f2f0fc}
+ #tools button[aria-pressed=true]{background:#5b42c8;color:white}
+ #tools svg{display:block;margin:0 auto 4px}
+ #layout #graphics,#layout #job details:first-child{padding:0;margin:0;box-shadow:none;border:0}
+ #layout #graphics .bar{gap:6px}
+ #graphics button,#layout>aside>button{font-size:13px;padding:10px 8px}
+ #graphics .bar button{flex:auto}
+ #graphics #addPic,#graphics #photoBg{background:#5842c9;color:white}
+ #graphics #properties .bar:last-child button:last-child{color:#b32d4b;background:#fff3f6}
+ #layout>aside label{margin:9px 0;font-weight:600;color:#55516e}
+ #properties .bar label{margin:4px 0}
+ #layout>aside input:not([type=checkbox]),#layout>aside select{padding:9px 11px;background:#fafafe}
+ #layout>aside input[type=color]{padding:3px;cursor:pointer}
+ #layout>aside input[type=file]{font-size:13px}
+ #layout>aside input::file-selector-button{border:0;background:#e9e4ff;color:#412e94;border-radius:6px;padding:8px;cursor:pointer}
+ #layout>aside input{accent-color:#6346d1}
+ #layout #msg{font-size:13px}
+ #layout #which{font-size:12px;margin:8px 0 12px}
+ #layout #preview{touch-action:pan-y!important}
+ #layout>aside textarea{min-height:80px}
+ @media(max-width:800px){
+ #layout>aside{padding:0 10px 12px;max-height:none;overflow:visible}
+ #layout>div{position:sticky;top:0;z-index:8;background:#f4f4fb}
+ #layout #info{display:none}
+ #layout #preview{height:clamp(145px,29svh,290px)}
+ #layout #board{padding:7px}
+ #facesUI{margin-bottom:5px}
+ #layout #modes{top:calc(clamp(145px,29svh,290px) + 55px);padding:4px 0}
+ #tools{top:calc(clamp(145px,29svh,290px) + 102px);padding:3px 0 7px}
+ #tools button{font-size:11px}
+ #layout>aside input,#layout>aside textarea{scroll-margin-top:calc(30svh + 180px)}
+ #layout>aside{order:2}#layout #info{display:block;position:static;order:3;padding:10px}
+ }
+ @media(max-height:560px){#layout>div,#layout #tools,#layout #modes{position:static}#layout>aside{max-height:none}}
+ }`
+ document.head.append(style)
+ }
+ const bar=$('tools')||document.createElement('div')
+ bar.id='tools'
+ $('modes').after(bar)
+ const paths=['M4 8V4h16v4M12 4v16M8 20h8','M3 4h18v16H3z M3 17l6-7 5 6 3-4 4 5 M16 8h1','M12 3l10 6-10 6L2 9z M2 14l10 6 10-6','M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M15 14v4h6v3M20 14h1','M3 6h5m4 0h9M8 4h4v4H8z M3 17h10m4 0h4M13 15h4v4h-4z']
+ bar.innerHTML=['Texto','Objetos','Estilo','Códigos','Ajustes'].map((name,i)=>'<button><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+paths[i]+'"/></svg>'+name+'</button>').join('')
+ panel.open=advanced.open=true
+ const groups=new Map()
+ function bind(n,...els){for(const el of els)groups.set(el,n)}
+ bind(0,$('fields'),$('font').parentElement,$('back1').parentElement,$('back2').parentElement)
+ bind(1,$('which'),$('addPic').parentElement,$('useLogo'),$('objects').parentElement,$('properties'),$('extras'),advanced.querySelector('input[type=file]').parentElement,$('logoW').parentElement,advanced.querySelector(':scope>button'))
+ bind(2,$('colors'),$('fillFace').parentElement,$('photoBg').parentElement,$('clear').parentElement)
+ bind(3,...['extra','link','code','codeSize'].map(id=>$(id).parentElement))
+ bind(4,advanced.querySelector('.bar'),advanced.querySelector('p'),tool.querySelector('button[onclick="resetOne()"]'))
+ const nav=[...bar.children]
+ let section=0
+ function sync(){
+ for(const [el,n] of groups)el.classList.toggle('off',n!==section)
+ $('fields').classList.toggle('off',section!==0||rev)
+ for(const id of ['back1','back2'])$(id).parentElement.classList.toggle('off',section!==0||!rev)
+ $('onBack').parentElement.classList.toggle('off',section!==1&&section!==3)
+ $('code').parentElement.classList.toggle('off',section!==3||$('extra').value!=='bars')
+ $('codeSize').parentElement.classList.toggle('off',section!==3||$('extra').value!=='qr')
+ $('objects').parentElement.classList.toggle('off',section!==1||!page().items.length)
+ $('msg').classList.toggle('off',/^(Frente|Verso)\.\s*$/.test($('msg').textContent))
+ nav.forEach((b,i)=>b.setAttribute('aria-pressed',i===section))
+ }
+ function startControls(){
+ tool.scrollTop=0
+ if(matchMedia('(max-width:800px)').matches&&$('layout').getBoundingClientRect().top<0)$('layout').scrollIntoView({block:'start'})
+ }
+ function choose(i){section=i;sync();startControls()}
+ nav.forEach((b,i)=>b.onclick=()=>choose(i))
+ for(const b of $('modes').children)b.addEventListener('click',()=>{sync();startControls()})
+ const menuEdit=edit,menuSide=side,menuDraw=draw
+ edit=function(i){menuEdit(i);choose(0)}
+ side=function(v){menuSide(v);sync()}
+ draw=function(){menuDraw();sync()}
+ preview.addEventListener('pointerdown',e=>{
+ const id=e.target.closest('[data-i]')?.dataset.i
+ if(!id||bar.hidden)return
+ section=id==='code'?3:id==='logo'||id.startsWith('obj')?1:0;sync();tool.scrollTop=0
+ })
+ const infoMedia=matchMedia('(max-width:800px)')
+ function infoPosition(){if(infoMedia.matches)$('layout').append($('info'));else board.after($('info'))}
+ infoMedia.addEventListener('change',infoPosition);infoPosition()
+ sync()
 }
 
 async function launch(){
