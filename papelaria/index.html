@@ -55,7 +55,7 @@ table,tbody,tr,td{display:block}tr:first-child{display:none}td{display:grid;grid
 @media(max-width:900px){aside{display:none}main{margin:0}.open aside,.open #shade{display:block}#shade{position:fixed;inset:0;background:#14123288;z-index:2}}
 @media(max-width:600px){header{padding:14px 0}.hero{padding:22px 16px}.hero .art{height:40%;right:0;width:24%}.hero h1{font-size:26px}.hero p{font-size:14px}.stats,.form,#app{gap:12px}.stats button,article,section,dialog{padding:14px}.form{grid-template-columns:1fr}.row input{flex-basis:100%}h1{font-size:27px}button,a{padding:11px;font-size:13px}.pair{grid-template-columns:1fr}}
 @media print{aside,header,button,.row,summary,#msg,td:last-child,th:last-child{display:none!important}main{margin:0;padding:0}article,tr{break-inside:avoid}table{display:table}tbody{display:table-row-group}tr,tr:first-child{display:table-row}td{display:table-cell}td:before{display:none}}
-</style>
+.model{display:grid;margin-top:8px;gap:4px}.model small{letter-spacing:.5px;font-size:10px}.model span{font-weight:500}#grid{align-items:start}summary{padding:10px 0}</style>
 <div id=shade onclick="toggleMenu()"></div>
 <aside><div class=brand><b>JS</b> Creative Studio</div><nav id=nav></nav></aside>
 <main><header><button onclick="toggleMenu()" aria-controls=nav>☰　Menu</button><strong>JS　/　Papelaria criativa</strong></header><div id=msg role=status></div><div id=app></div></main>
@@ -65,8 +65,107 @@ const books=[["01_Tags", "Tags", 24, ["Roupa clássica", "Presente redondo", "Le
 let db=[[],[],[],[]],tab=0,idx=-1
 try{db=JSON.parse(localStorage.getItem(key))||db}catch{}
 function save(){try{localStorage.setItem(key,JSON.stringify(db));$('msg').textContent='Histórico salvo neste navegador. Exporte uma cópia de segurança.'}catch{$('msg').textContent='O navegador bloqueou o armazenamento. Exporte o backup antes de fechar.'}}
-function gallery(q=''){let matches=books.filter(([s,t,n,items])=>(t+' '+items.join(' ')+' '+s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').includes(q.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'')))
-$('grid').innerHTML=matches.map(([s,t,n,items])=>'<article><img alt="" loading=lazy src="Capas/'+s+'.jpg"><span>'+s.slice(0,2)+'　/　'+n+' modelos</span><h3>'+t+'</h3><p>'+items.slice(0,3).join(' · ')+'</p><div class=row>'+(tab==6?'':'<a class=on href="HTML/'+s+'.html" target=_blank rel=noopener>Abrir editor</a>')+'<a href="PDF/'+s+'.pdf" target=_blank rel=noopener>Catálogo</a><a href="Provas/'+s+'.pdf" target=_blank rel=noopener>Provas A4</a><a href="Vetores/'+s+'.zip" download>SVG ↓</a></div><details><summary>Lista de modelos</summary>'+items.join('<br>')+'</details></article>').join('')||'Nenhum resultado.'}
+const sizes=[[[50, 90, "CO"], [50, 50, "CO"], [50, 50, "CO"], [30, 38, "CO"], [45, 80, "CO"], [30, 80, "CO"], [45, 65, "CO"], [65, 45, "CO"], [60, 60, "CO"], [65, 60, "CO"], [90, 50, "CO"], [70, 110, "CO"], [60, 90, "CO"], [55, 70, "CO"], [40, 40, "CO"], [65, 150, "CVO"], [50, 80, "CO"], [55, 55, "CO"], [25, 40, "CO"], [85, 200, "CO"], [50, 170, "CO"], [70, 70, "CO"], [35, 80, "CO"], [40, 85, "CO"]], [[90, 50, "CO"], [90, 50, "CO"], [90, 60, "CO"], [50, 90, "CO"], [90, 50, "CO"], [150, 70, "CO"], [86, 54, "CO"], [100, 70, "CO"], [55, 85, "CO"], [148, 105, "CO"], [100, 150, "CO"], [86, 54, "CO"]], [[54, 86, "CO"], [86, 54, "CO"], [86, 54, "CO"], [90, 120, "CO"], [80, 110, "CO"], [90, 140, "CO"], [54, 86, "CO"], [90, 60, "CO"], [100, 140, "CO"], [100, 150, "CO"], [70, 100, "CO"], [180, 120, "CVO"]], [[150, 60, "CPO"], [140, 60, "CPO"], [160, 65, "CPO"], [160, 70, "CPO"], [180, 70, "CPO"], [130, 55, "CPO"], [170, 70, "CPO"], [100, 50, "CO"], [120, 55, "CPO"], [180, 75, "CPO"], [180, 65, "CPO"], [190, 75, "CPO"]], [[150, 65, "CPO"], [120, 50, "CPO"], [150, 60, "CPO"], [180, 80, "CPO"], [170, 75, "CPO"], [180, 80, "CPO"], [155, 65, "CPO"], [160, 65, "CPO"], [180, 75, "CPO"], [110, 50, "CPO"], [160, 70, "CPO"], [165, 70, "CPO"]], [[180, 50, "CPO"], [150, 60, "CPO"], [160, 65, "CPO"], [180, 50, "CPO"], [180, 55, "CPO"], [170, 65, "CPO"], [180, 60, "CPO"], [190, 60, "CPO"], [180, 60, "CPO"], [180, 80, "CPO"], [180, 55, "CPO"], [180, 65, "CPO"]], [[50, 170, "CO"], [45, 150, "CO"], [40, 140, "CVO"], [120, 120, "CVO"], [50, 160, "CO"], [45, 165, "CO"], [55, 160, "CO"], [45, 160, "CO"], [55, 170, "CO"]], [[40, 60, "CO"], [45, 45, "CO"], [65, 60, "CO"], [35, 70, "CO"], [48, 75, "CO"], [55, 65, "CO"], [60, 60, "CO"], [35, 75, "CO"], [55, 55, "CO"]], [[70, 110, "CO"], [60, 90, "CO"], [90, 50, "CO"], [45, 70, "CO"], [60, 100, "CO"], [80, 120, "CO"], [60, 100, "CO"], [70, 200, "CVO"], [55, 85, "CO"]], [[50, 70, "CO"], [70, 100, "CO"], [65, 90, "CO"], [80, 100, "CO"], [60, 90, "CO"], [90, 120, "CO"], [50, 80, "CO"], [90, 145, "CO"], [65, 100, "CO"]], [[170, 160, "CVO"], [180, 180, "CVO"], [150, 132, "CVO"], [174, 206, "CVO"], [170, 170, "CVO"], [150, 130, "CVO"], [190, 140, "CVO"], [150, 65, "CVO"], [180, 180, "CVO"]], [[180, 150, "CVO"], [190, 255, "CVO"], [185, 180, "CVO"], [170, 190, "CVO"], [160, 150, "CVO"], [190, 270, "CVO"], [150, 180, "CVO"], [180, 205, "CVO"], [150, 150, "CVO"]], [[40, 40, "CO"], [60, 35, "CO"], [30, 90, "CO"], [60, 40, "CO"], [50, 50, "CO"], [45, 45, "CO"], [65, 20, "CO"], [90, 30, "CO"], [55, 55, "CO"]], [[55, 85, "CO"], [80, 100, "CO"], [50, 150, "CO"], [100, 100, "CO"], [100, 100, "CO"], [100, 150, "CO"], [60, 90, "CO"], [70, 210, "CO"], [90, 60, "CO"]], [[100, 150, "CO"], [105, 148, "CO"], [100, 160, "CO"], [180, 75, "CPO"], [180, 125, "CVO"], [100, 160, "CO"], [180, 90, "CVO"], [120, 170, "CO"], [100, 150, "CO"]], [[70, 25, "CO"], [45, 12, "CO"], [148, 210, "CO"], [180, 125, "CO"], [70, 100, "CO"], [100, 150, "CO"], [90, 55, "CO"], [100, 150, "CO"], [45, 160, "CO"]], [[80, 110, "CO"], [55, 65, "CO"], [60, 60, "CO"], [180, 250, "CO"], [60, 150, "CO"], [90, 90, "CO"], [180, 240, "CO"], [148, 210, "CO"], [150, 150, "CO"]], [[148, 210, "CO"], [100, 210, "CO"], [180, 180, "CVO"], [148, 210, "CO"], [100, 150, "CO"], [105, 148, "CO"], [90, 180, "CVO"], [120, 180, "CO"], [148, 210, "CO"]], [[100, 240, "CVO"], [90, 200, "CVO"], [100, 240, "CVO"], [90, 150, "CVO"], [90, 100, "CVO"], [120, 240, "CVO"], [90, 180, "CVO"], [100, 240, "CVO"], [120, 200, "CVO"]], [[180, 190, "CVO"], [148, 210, "CO"], [120, 180, "CO"], [148, 210, "CO"], [100, 160, "CO"], [148, 210, "CO"], [180, 190, "CVO"], [148, 210, "CO"], [180, 250, "CO"]], [[180, 90, "CO"], [180, 110, "CO"], [180, 80, "CO"], [120, 180, "CO"], [85, 200, "CO"], [180, 120, "CO"], [180, 90, "CO"], [130, 180, "CO"], [180, 100, "CO"]], [[148, 210, "CO"], [180, 250, "CO"], [180, 220, "CO"], [148, 210, "CO"], [180, 240, "CO"], [148, 210, "CO"], [180, 250, "CO"], [148, 210, "CO"], [148, 210, "CO"]], [[150, 110, "CO"], [150, 150, "CO"], [160, 240, "CO"], [150, 150, "CO"], [150, 150, "CO"], [150, 120, "CO"], [160, 240, "CO"], [50, 50, "CO"], [130, 150, "CO"]], [[160, 160, "CO"], [110, 150, "CVO"], [150, 120, "CVO"], [160, 160, "CO"], [160, 160, "CO"], [150, 150, "CO"], [180, 180, "CO"], [180, 60, "CVO"], [150, 150, "CO"]], [[63, 88, "CO"], [70, 120, "CO"], [148, 210, "CO"], [180, 180, "CO"], [150, 150, "CO"], [60, 70, "CO"], [120, 160, "CVO"], [100, 50, "CO"], [35, 35, "CO"]], [[100, 160, "CPO"], [148, 210, "CPO"], [170, 85, "CPO"], [100, 180, "CPO"], [100, 150, "CPO"], [148, 210, "CPO"], [120, 60, "CPO"], [110, 160, "CPO"], [100, 150, "CPO"]], [[180, 180, "CO"], [160, 180, "CVO"], [120, 180, "CVO"], [160, 210, "CO"], [180, 270, "CO"], [160, 180, "CO"], [180, 75, "CPO"], [180, 125, "CVO"], [180, 90, "CVO"], [180, 180, "CO"], [160, 120, "CO"], [140, 85, "CO"]], [[70, 110, "CO"], [60, 130, "CO"], [45, 120, "CO"], [75, 120, "CO"], [90, 130, "CO"], [148, 210, "CO"], [70, 120, "CO"], [45, 90, "CO"], [130, 180, "CO"], [148, 210, "CO"], [148, 210, "CO"], [180, 250, "CO"], [148, 210, "CO"], [148, 210, "CO"], [140, 210, "CO"]], [[86, 54, "CO"], [100, 25, "CO"], [90, 55, "CO"], [70, 45, "CO"], [55, 30, "CO"], [90, 20, "CVO"], [100, 150, "CO"], [90, 140, "CO"], [35, 70, "CO"], [150, 90, "CO"], [90, 55, "CO"], [148, 210, "CO"], [120, 170, "CO"], [120, 180, "CO"], [180, 75, "CO"]], [[90, 50, "CO"], [120, 170, "CO"], [50, 170, "CO"], [70, 110, "CO"], [190, 140, "CO"], [150, 130, "CVO"], [90, 55, "CO"], [160, 240, "CO"], [130, 140, "CVO"], [180, 150, "CVO"], [60, 60, "CO"], [150, 150, "CO"]]]
+const normalize=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim()
+function gallery(q=''){
+ const term=normalize(q)
+ $('grid').innerHTML=books.map(([s,t,n,items],i)=>{
+ const all=normalize(s+' '+t).includes(term)
+ const list=items.map((name,j)=>{
+ const [w,h,k]=sizes[i][j],layers='Corte'+(k.includes('V')?' · Vinco':'')+(k.includes('P')?' · Picote':'')
+ if(!all&&!normalize(name+' '+w+' × '+h+' mm '+layers).includes(term))return ''
+ return `<a class=model target=_blank rel=noopener href="?colecao=${i+1}&modelo=${j+1}"><b>${esc(name)} ↗</b><span>${w} × ${h} mm</span><small>${layers}</small></a>`
+ }).join('')
+ if(!list)return ''
+ return `<article><img loading=lazy alt="" src="Capas/${s}.jpg"><span>${n} modelos</span><h3>${t}</h3>
+ <div class=row>${tab===6?'':'<a class=on target=_blank rel=noopener href="?colecao='+(i+1)+'">Abrir editor</a>'}<a target=_blank rel=noopener href="PDF/${s}.pdf">Catálogo</a><a target=_blank rel=noopener href="Provas/${s}.pdf">Provas A4</a><a target=_blank rel=noopener href="?colecao=${i+1}&vetores=1">SVG da coleção</a></div>
+ <details ${term?'open':''}><summary>Ver modelos e medidas</summary>${list}</details></article>`
+ }).join('')||'Nenhum modelo encontrado.'
+}
+function installProduction(){
+ for(const btn of document.querySelectorAll("button[onclick]"))if(["downloadArt(true)","layer('V')","layer('P')"].includes(btn.getAttribute("onclick")))btn.remove()
+ const box=document.createElement('section')
+ box.id='production'
+ document.querySelector('button[onclick="batch()"]').parentElement.before(box)
+ $('sc').value=100
+ $('sc').readOnly=true
+ $('sc').parentElement.firstChild.textContent='Escala real, %'
+ function refreshLayers(){
+ const m=models[cur],{N}=plan()
+ const labels={C:'Corte',V:'Vinco',P:'Picote'}
+ const keys=Object.keys(labels).filter(k=>art(m,1,true,k).includes('<path'))
+ for(const b of document.querySelectorAll('button[onclick^="layer("]')){
+ const k=b.getAttribute('onclick').split("'")[1]
+ if(k in labels)b.hidden=!keys.includes(k)
+ }
+ const count=Math.ceil((rows.length||+$('qty').value)/N)
+ box.innerHTML='<div style="padding:14px;border-radius:14px;background:#f1edff;color:#31245f"><b>'+m.w+' × '+m.h+' mm · Escala 1:1</b><p>Na impressão, use A4, tamanho real (100%) e sem ajuste. Confira a linha de 50 mm. Para a máquina, desmarque as guias e importe os SVG sem redimensionar.</p><button id=cleanArt>SVG da arte sem guias</button><p>Camadas por peça</p><div class=bar id=single></div><p>Camadas do lote A4 · frente</p><div id=pages></div></div>'
+ $('cleanArt').onclick=()=>dl(art(m,+$('num').value,false,'',rev),'JS_'+(group+1)+'_'+(cur+1)+(rev?'_verso':'_frente')+'.svg','image/svg+xml')
+ for(const k of keys){
+ const b=document.createElement('button');b.textContent=labels[k]+' SVG';b.onclick=()=>layer(k);$('single').append(b)
+ }
+ if(!N||!Number.isInteger(count)||count<1||count>500){$('pages').textContent='Confira a quantidade e a sangria. O tamanho original será mantido.';return}
+ const select=document.createElement('select')
+ select.setAttribute('aria-label','Folha do lote')
+ for(let i=0;i<count;i++)select.add(new Option('Folha '+(i+1)+' de '+count,i))
+ $('pages').append(select)
+ for(const k of keys){
+ const b=document.createElement('button');b.textContent=labels[k]+' A4';b.onclick=()=>sheetLayer(k,+select.value,labels[k]);$('pages').append(b)
+ }
+ }
+ function sheetLayer(k,page,label){
+ const {N,cols,W,H,rot}=plan(),m=models[cur],qty=rows.length||+$('qty').value
+ if(!$('qty').reportValidity()||!N||page*N>=qty)return
+ const source=art(m,1,true,k),pathData=source.slice(source.indexOf('>')+1,-6)
+ const dx=Math.max(-5,Math.min(5,+$('dx').value)),dy=Math.max(-5,Math.min(5,+$('dy').value))
+ let svg='<svg xmlns="http://www.w3.org/2000/svg" width="210mm" height="297mm" viewBox="0 0 210 297">'
+ for(let j=0;j<Math.min(N,qty-page*N);j++){
+ const x=10+j%cols*(W+4)+dx+W/2,y=10+Math.floor(j/cols)*(H+4)+dy+H/2
+ svg+='<g transform="translate('+x+' '+y+') rotate('+(rot?90:0)+') translate('+(-m.w/2)+' '+(-m.h/2)+')">'+pathData+'</g>'
+ }
+ dl(svg+'</svg>','JS_'+(group+1)+'_'+(cur+1)+'_'+label+'_A4_'+(page+1)+'.svg','image/svg+xml')
+ }
+ const pack=document.createElement('button')
+ pack.id='pack'
+ pack.textContent='Baixar coleção em SVG · ZIP'
+ pack.onclick=()=>{
+ const zip=XLSX.CFB.utils.cfb_new()
+ models.forEach((m,i)=>{
+ const add=(name,svg)=>XLSX.CFB.utils.cfb_add(zip,String(i+1).padStart(2,'0')+'_'+name+'.svg',new TextEncoder().encode(svg))
+ add('Arte',art(m,1,false))
+ for(const [k,name] of Object.entries({C:'Corte',V:'Vinco',P:'Picote',O:'Ornamento'})){
+ const svg=art(m,1,true,k)
+ if(svg.includes('<path'))add(name,svg)
+ }
+ })
+ dl(new Uint8Array(XLSX.CFB.write(zip,{fileType:'zip',type:'array'})),'JS_'+title+'.zip','application/zip')
+ }
+ $('gallery').before(pack)
+ const oldEdit=edit,oldCompute=compute
+ edit=function(i){oldEdit(i);refreshLayers()}
+ compute=function(){oldCompute();refreshLayers()}
+ for(const id of ['qty','rotate','bleed','dx','dy'])$(id).addEventListener('input',refreshLayers)
+}
+async function launch(){
+ const params=new URLSearchParams(location.search),i=Number(params.get('colecao'))-1,j=Number(params.get('modelo'))-1
+ if(!Number.isInteger(i)||!books[i])return show(7)
+ const path='HTML/'+books[i][0]+'.html'
+ $('app').textContent='Preparando os modelos…'
+ try{
+ const res=await fetch(path)
+ if(!res.ok)throw Error()
+ let html=await res.text()
+ if(!html.includes('function batch()')||!html.includes('function geo('))throw Error()
+ html=html.replace("if(s=='flag')return 'M0 0H50V80L25 69L0 80Z'","if(s=='flag')return 'M0 0H'+w+'V'+h+'L'+w/2+' '+(h-11)+'L0 '+h+'Z'")
+ .replace('rect(0,120,180,60)','rect(0,120,W,60)').replace('rect(38,25,104,60)','rect(x-52,25,104,60)')
+ .replace('let copy=document.documentElement.cloneNode(true);',"let copy=document.documentElement.cloneNode(true);copy.querySelector('#production')?.remove();copy.querySelector('#pack')?.remove();copy.querySelector('#state').dataset.active=cur;")
+ .replace('Reduza a sangria ou a escala para caber em A4.','Reduza a sangria ou permita girar a folha. A escala permanece em 100%.')
+ const pos=html.lastIndexOf('back()')
+ if(pos<0)throw Error()
+ html=html.slice(0,pos)+';('+installProduction.toString()+')();\nback();\n'+"if($('state').dataset.active)edit(+$('state').dataset.active);else "+(sizes[i][j]?'edit('+j+');':'back();')+(params.has('vetores')?"document.getElementById('pack').focus();":'')+html.slice(pos+6)
+ const frame=document.createElement('iframe');frame.title=books[i][1];frame.style='position:fixed;inset:0;width:100%;height:100%;border:none';frame.srcdoc=html;document.body.replaceChildren(frame)
+ }catch{ $('app').innerHTML='<p>Não foi possível carregar o editor. Recarregue a página.</p>' }
+}
 tabs.push('Visão geral','Configurações')
 const paths=[
 'M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z',
@@ -92,7 +191,7 @@ $('app').innerHTML=`<section class=hero><small>JS · Creative Studio</small><h1>
 <div class=stats>${[[2,pending.length,'Em aberto'],[4,pending.filter(r=>r[5]=='Pronto').length,'Prontos'],[3,low.length,'Para repor'],[1,db[1].length,'Clientes']].map(([i,n,t])=>'<button onclick="show('+i+')">'+icon(i)+'<strong>'+n+'</strong>'+t+'</button>').join('')}</div>
 <div class=pair><article><div class=bar><h3>Próximas entregas</h3><button onclick="show(2)">Pedidos →</button></div>${due.slice(0,5).map(entry).join('')||'<p>Nenhum pedido com entrega agendada.</p>'}</article>
 <article><div class=bar><h3>Reposição</h3><button onclick="show(3)">Estoque →</button></div>${low.slice(0,5).map(r=>'<button class=entry onclick="edit(3,'+db[3].indexOf(r)+')">'+esc(r[0])+'<span>'+esc(r[2]+' '+r[1])+'</span></button>').join('')||'<p>Nenhum material no nível mínimo.</p>'}</article></div>
-<div class=bar><h2>Coleções</h2><button onclick="show(0)">Ver todas →</button></div><div id=grid>${[0,10,14].map(i=>'<article><img alt="" src="Capas/'+books[i][0]+'.jpg"><h3>'+books[i][1]+'</h3><a class=on target=_blank rel=noopener href="HTML/'+books[i][0]+'.html">Abrir editor ↗</a></article>').join('')}</div>`
+<div class=bar><h2>Coleções</h2><button onclick="show(0)">Ver todas →</button></div><div id=grid>${[0,10,14].map(i=>'<article><img alt="" src="Capas/'+books[i][0]+'.jpg"><h3>'+books[i][1]+'</h3><a class=on target=_blank rel=noopener href="?colecao='+(i+1)+'">Abrir editor ↗</a></article>').join('')}</div>`
 }
 
 const titles=['','cliente','pedido','material']
@@ -128,5 +227,5 @@ function refresh(){if($('query'))filterRows();else show(tab)}
 function del(k,i){if(confirm('Excluir este registro?')){db[k].splice(i,1);save();refresh()}}
 function backup(){let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(db)],{type:'application/json'}));a.download='Backup_JS.json';a.click()}
 async function restore(e){try{let d=JSON.parse(await e.files[0].text());if(!Array.isArray(d)||d.length!=4||!d.every((a,k)=>Array.isArray(a)&&a.every(r=>Array.isArray(r)&&r.length==fields[k].length&&r.every(x=>typeof x=='string'))))throw 0;if(confirm('Substituir o histórico deste navegador pelo backup?')){db=d;save();show(7)}}catch{alert('Arquivo inválido.')}}
-show(7)
+launch()
 </script></html>
