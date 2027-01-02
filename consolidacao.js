@@ -185,15 +185,23 @@ function sourceInfo(){
 
 /* PDC Operacional — ponte local, somente importação de relatórios. */
 const pdcLocalBase="http://127.0.0.1:47639/v1";
-let pdcToken="",pdcOwner=null,pdcState=null,pdcNotice="",pdcError=false,pdcWorking=false,pdcEpoch=0;
+let pdcToken="",pdcOwner=null,pdcState=null,pdcNotice="",pdcError=false,pdcWorking=false,pdcEpoch=0,pdcPolling=false;
+// Token somente em memória. Revoga a sessão antiga armazenada pela versão anterior.
 const pdcStorage="pdc-operacional-local-v1";
-function pdcSave(){try{if(pdcToken&&pdcOwner)sessionStorage.setItem(pdcStorage,JSON.stringify({uid:pdcOwner,token:pdcToken}));else sessionStorage.removeItem(pdcStorage);}catch{}}
+function pdcSave(){try{sessionStorage.removeItem(pdcStorage);}catch{}}
+try{const legacy=JSON.parse(sessionStorage.getItem(pdcStorage)||"null");pdcSave();if(/^[a-f0-9]{64}$/.test(legacy?.token||""))pdcRequest("/disconnect",{},legacy.token).catch(()=>{});}catch{pdcSave();}
 function pdcAccount(uid){
  if(uid===pdcOwner)return;
- const previous=pdcToken;const previousOwner=pdcOwner;pdcEpoch++;pdcOwner=uid;pdcToken="";pdcState=null;pdcWorking=false;pdcNotice="";pdcError=false;
- if(previous&&previousOwner){pdcSave();pdcRequest("/disconnect",{},previous).catch(()=>{});}
- else if(uid){try{const v=JSON.parse(sessionStorage.getItem(pdcStorage)||"null");if(v?.uid===uid&&/^[a-f0-9]{64}$/.test(v.token))pdcToken=v.token;else pdcSave();}catch{}}
- if(!uid)pdcSave();
+ const previous=pdcToken;pdcEpoch++;pdcOwner=uid;pdcToken="";pdcState=null;pdcWorking=false;pdcPolling=false;pdcNotice="";pdcError=false;
+ pdcSave();if(previous)pdcRequest("/disconnect",{},previous).catch(()=>{});
+}
+// Extrai somente os CIs necessários. Não envia nomes de produtos, mensagens, CBs adicionais ou conta.
+function pdcMinimize(text){
+ if(typeof text!=="string"||text.length>2000000||text.includes("\0"))throw Object.assign(new Error("Relatório inválido ou maior que 2 MB."),{status:400});
+ const seen=new Set();
+ for(const line of text.split(/\r?\n/)){const m=line.trim().match(/^(?:CI\s*:?\s*)?([0-9]{1,6})(?:\s*$|\s*[-–—:;|\t]\s*.*$)/i);if(m)seen.add(m[1]);if(seen.size>5000)throw Object.assign(new Error("Limite de 5000 CIs."),{status:400});}
+ if(!seen.size)throw Object.assign(new Error("Nenhum CI reconhecido."),{status:400});
+ return [...seen].join("\n");
 }
 async function pdcRequest(path,body,token=pdcToken){
  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),7000);
@@ -204,7 +212,7 @@ async function pdcRequest(path,body,token=pdcToken){
  }finally{clearTimeout(timer);}
 }
 function pdcMarkup(){
- return '<div class="central-report-actions" style="margin-top:12px;align-items:center"><strong>PDC Operacional:</strong> <span id="pdcLocalState" role="status"></span> <label id="pdcLocalCodeLabel">Código <input id="pdcLocalCode" inputmode="numeric" maxlength="6" pattern="[0-9]{6}" autocomplete="off" size="6" placeholder="000000"></label><button type="button" id="pdcLocalPair" class="btn btn-soft">Conectar programa</button><button type="button" id="pdcLocalSend" class="btn btn-primary" disabled>Enviar ao programa</button><button type="button" id="pdcLocalDisconnect" class="btn btn-ghost" hidden>Desconectar</button></div><p id="pdcLocalMessage" role="status"></p><p id="pdcLocalProgress"></p><p class="central-time-note">No mesmo computador, abra o PDC Operacional 0.9.3, clique em Conectar site e informe o código aqui. O envio apenas carrega a fila; a impressão é iniciada no aplicativo.</p>';
+ return '<div class="central-report-actions" style="margin-top:12px;align-items:center"><strong>PDC Operacional:</strong> <span id="pdcLocalState" role="status"></span> <label id="pdcLocalCodeLabel">Código <input id="pdcLocalCode" inputmode="numeric" maxlength="6" pattern="[0-9]{6}" autocomplete="off" size="6" placeholder="000000"></label><button type="button" id="pdcLocalPair" class="btn btn-soft">Conectar programa</button><button type="button" id="pdcLocalSend" class="btn btn-primary" disabled>Enviar ao programa</button><button type="button" id="pdcLocalDisconnect" class="btn btn-ghost" hidden>Desconectar</button></div><p id="pdcLocalMessage" role="status"></p><p id="pdcLocalProgress"></p><p class="central-time-note">No mesmo computador, abra o PDC Operacional 0.9.4, clique em Conectar site e informe o código aqui. São enviados somente os CIs. A impressão começa no aplicativo. Ao recarregar ou trocar de conta, faça novo pareamento.</p>';
 }
 function pdcDraw(){
  const st=$("pdcLocalState");if(!st)return;
@@ -217,10 +225,12 @@ function pdcDraw(){
 }
 function pdcMessage(e){pdcNotice=e?.status?e.message:"Não foi possível acessar o programa. Abra o aplicativo e permita o acesso a aplicativos neste dispositivo/rede local no navegador. Confira a fila antes de reenviar.";pdcError=true;}
 async function pdcPoll(){
- if(!pdcToken||!pdcOwner||pdcWorking)return;
+ if(!pdcToken||!pdcOwner||pdcWorking||pdcPolling)return;
+ pdcPolling=true;
  const epoch=pdcEpoch,token=pdcToken;
  try{const st=await pdcRequest("/status",undefined,token);if(epoch!==pdcEpoch||token!==pdcToken)return;pdcState=st;if(pdcError&&!pdcNotice.startsWith("Programa ocupado")){pdcNotice="";pdcError=false;}}
- catch(e){if(epoch!==pdcEpoch||token!==pdcToken)return;pdcState=null;if(e.status===401){pdcToken="";pdcSave();pdcEpoch++;}pdcMessage(e);}
+ catch(e){if(epoch!==pdcEpoch||token!==pdcToken)return;pdcState=null;if(e.status===401){pdcToken="";pdcSave();pdcEpoch++;pdcPolling=false;}pdcMessage(e);}
+ if(epoch===pdcEpoch)pdcPolling=false;
  pdcDraw();
 }
 async function pdcAction(id){
@@ -230,12 +240,12 @@ async function pdcAction(id){
  try{
   if(id==="pdcLocalPair"){
    const code=$("pdcLocalCode").value.trim();if(!/^\d{6}$/.test(code))throw Object.assign(new Error("Informe o código de seis dígitos do programa."),{status:400});
-   const res=await pdcRequest("/pair",{code},"");if(epoch!==pdcEpoch)return;
+   const res=await pdcRequest("/pair",{code},"");if(epoch!==pdcEpoch){if(/^[a-f0-9]{64}$/.test(res.token||""))pdcRequest("/disconnect",{},res.token).catch(()=>{});return;}
    if(!/^[a-f0-9]{64}$/.test(res.token))throw new Error("Resposta inválida.");
-   pdcToken=res.token;pdcSave();pdcNotice="Pareamento concluído.";pdcError=false;
+   pdcToken=res.token;$("pdcLocalCode").value="";pdcSave();pdcNotice="Pareamento concluído.";pdcError=false;
   }else if(id==="pdcLocalSend"){
    if(!pdcState?.canReceive||!reportResult||busy)return;
-   const text=reportResult.text;const res=await pdcRequest("/report",{text});if(epoch!==pdcEpoch)return;
+   const text=pdcMinimize(reportResult.text);const res=await pdcRequest("/report",{text});if(epoch!==pdcEpoch)return;
    pdcNotice=res.received+" CI(s) recebidos. Confira a fila no programa e inicie a impressão quando desejar.";pdcError=false;pdcState=null;
   }else if(id==="pdcLocalDisconnect"){
    try{await pdcRequest("/disconnect",{});}finally{if(epoch===pdcEpoch){pdcToken="";pdcState=null;pdcSave();}}
@@ -245,6 +255,7 @@ async function pdcAction(id){
  finally{if(epoch===pdcEpoch){pdcWorking=false;pdcDraw();pdcPoll();}}
 }
 setInterval(pdcPoll,4000);
+window.addEventListener("pagehide",()=>{const token=pdcToken;pdcEpoch++;pdcToken="";pdcState=null;pdcWorking=false;pdcPolling=false;pdcSave();if(token)pdcRequest("/disconnect",{},token).catch(()=>{});});
 
 function renderReport(){
  const mount=$("centralReportMount");if(!mount)return;
